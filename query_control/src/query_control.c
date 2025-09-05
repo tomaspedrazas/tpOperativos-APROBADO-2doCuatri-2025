@@ -66,6 +66,13 @@ enviar_ok(QUERY_CONTROL_HANDSHAKE,socket_master);
 
 log_info(logger,"## Conexión al Master exitosa. IP: %s, Puerto: %s",ip_master,puerto_master);
 
+while(1){
+
+  //Desarollar luego para que no muera el Query_Control
+  unsleep(1000);
+
+  }
+
 
 }
 

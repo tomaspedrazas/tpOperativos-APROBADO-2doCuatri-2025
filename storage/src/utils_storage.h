@@ -1,0 +1,29 @@
+#ifndef UTILS_STORAGE_H
+#define UTILS_STORAGE_H
+#include <commons/log.h>
+#include <commons/string.h>
+#include <commons/config.h>
+#include <commons/error.h>
+#include <utils/shared.h>
+#include <utils/conexiones.h>
+#include <utils/mensajes.h>
+#include <string.h>
+#include <pthread.h>
+
+
+extern char* puerto_escucha_storage;
+extern char* fresh_start_cadena;
+extern bool fresh_start_booleano;
+extern char* punto_montaje;
+extern char* retardo_operacion_cadena;
+extern int retardo_operacion_entero;
+extern char* retardo_acceso_bloque_cadena;
+extern int retardo_acceso_bloque_entero;
+extern char* log_level;
+extern int servidor_storage;
+
+void conexiones_storage();
+void* aceptar_conexiones_storage(void* arg);
+void* manejar_worker();
+
+#endif
