@@ -20,8 +20,8 @@ void* conectar_master(){
 
     conexion_master = conectar_a_servidor(ip_master,puerto_master,"WORKER conectando a MASTER");
 
-    enviar_ok(WORKER_MASTER_HANDSHAKE, conexion_storage);
-    log_info(logger, "Se conecto el worker con storage.");
+    enviar_ok(WORKER_MASTER_HANDSHAKE, conexion_master);
+    log_info(logger, "Se conecto el worker con Master.");
 
     return NULL;
 }
@@ -30,7 +30,7 @@ void* conectar_storage(){
 
     conexion_storage = conectar_a_servidor(ip_storage, puerto_storage,"WORKER conectando a STORAGE");
     enviar_ok(WORKER_STORAGE_HANDSHAKE, conexion_storage);
-    log_info(logger, "Se conecto el worker con storage.");
+    log_info(logger, "Se conecto el worker con Storage.");
 
     return NULL;
 }

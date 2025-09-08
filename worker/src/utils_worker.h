@@ -12,7 +12,6 @@
 #include <commons/error.h>
 #include <commons/string.h>
 #include <pthread.h>
-#include <../../utils/src/utils/mensajes.h>
 //#include <procesos.h>
 
 extern char* identificador;
