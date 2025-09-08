@@ -23,7 +23,7 @@ void* aceptar_conexiones_storage(void* arg){
             
         cod_operacion = recibir_codigo_operacion(socket_cliente);
         switch (cod_operacion) {
-            case WORKER_HANDSHAKE:
+            case WORKER_STORAGE_HANDSHAKE:
             log_info(logger, "Se conectó un Worker");
             pthread_t hilo_gestion_worker;
             pthread_create(&hilo_gestion_worker, NULL, manejar_worker, 0);

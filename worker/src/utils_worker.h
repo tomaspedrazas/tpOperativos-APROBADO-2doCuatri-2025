@@ -1,0 +1,36 @@
+#ifndef UTILS_WORKER_H
+#define UTILS_WORKER_H
+
+//#include <../../utils/src/utils/estructuras.h>
+#include <../../utils/src/utils/conexiones.h>
+#include <../../utils/src/utils/serializacion.h>
+#include <../../utils/src/utils/mensajes.h>
+#include <../../utils/src/utils/shared.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <commons/log.h>
+#include <commons/error.h>
+#include <commons/string.h>
+#include <pthread.h>
+#include <../../utils/src/utils/mensajes.h>
+//#include <procesos.h>
+
+extern char* identificador;
+extern int conexion_master;
+extern char* ip_master;
+extern char* puerto_master;
+extern int conexion_storage;
+extern char* ip_storage;
+extern char* puerto_storage;
+extern int tam_memoria;
+extern int retardo_memoria;
+extern char* algoritmo_reemplazo;
+extern char* path_queries;
+extern char* nivel_logueo;
+
+extern uint32_t numero_a_enviar;
+
+void* conectar_master();
+void* conectar_storage();
+
+#endif
