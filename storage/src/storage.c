@@ -12,6 +12,10 @@ int retardo_operacion_entero;
 char* retardo_acceso_bloque_cadena;
 int retardo_acceso_bloque_entero;
 char* log_level;
+char* block_size_cadena;
+int fs_size;
+int block_size;
+t_config* archivo_superbloc;
 
 int main(int argc, char* argv[]) {
     saludar("storage");
@@ -35,6 +39,8 @@ int main(int argc, char* argv[]) {
     log_info(logger,"Se recibe del config el puerto de escucha %s, el tipo de arranque %s, el puerto de montaje %s, el retardo de operacion %s y el retardo acceso bloque %s",puerto_escucha_storage,fresh_start_cadena,punto_montaje,retardo_operacion_cadena,retardo_acceso_bloque_cadena);
 
     castear_variables_de_config();
+
+    obtener_valores_de_archivo_superbloc();
 
     conexiones_storage();
 
@@ -68,5 +74,29 @@ void castear_variables_de_config(){
 retardo_operacion_entero = atoi(retardo_operacion_cadena);
 retardo_acceso_bloque_entero = atoi(retardo_acceso_bloque_cadena);
 
+ }
 
-}    
+
+void obtener_valores_de_archivo_superbloc(){
+
+    archivo_superbloc = config_create("../superblock.config");
+
+    if(archivo_superbloc == NULL){
+        printf("Error con el archivo de superbloc.config \n");
+        exit(EXIT_FAILURE);
+    }
+
+    leer_superbloc_config(archivo_superbloc);
+}
+
+void leer_superbloc_config(t_config* archivo_superbloc){
+
+    fs_size = config_get_int_value(archivo_superbloc,"FS_SIZE");
+
+    block_size = config_get_int_value(archivo_superbloc,"BLOCK_SIZE");
+
+    printf("El valor del fs_size obtenido es: %d y el valor del block_size obtenido es: %d \n",block_size,fs_size);
+
+}
+
+

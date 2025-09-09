@@ -21,9 +21,15 @@ extern char* retardo_acceso_bloque_cadena;
 extern int retardo_acceso_bloque_entero;
 extern char* log_level;
 extern int servidor_storage;
+extern char* fs_size_cadena;
+extern int fs_size;
+extern char* block_size_cadena;
+extern int block_size;
+extern t_config* archivo_superbloc;
 
 void conexiones_storage();
 void* aceptar_conexiones_storage(void* arg);
 void* manejar_worker();
+void enviar_tamanio_bloque(int socket_cliente);
 
 #endif

@@ -25,6 +25,7 @@ void* aceptar_conexiones_storage(void* arg){
         switch (cod_operacion) {
             case WORKER_STORAGE_HANDSHAKE:
             log_info(logger, "Se conectó un Worker");
+            enviar_tamanio_bloque(socket_cliente);
             pthread_t hilo_gestion_worker;
             pthread_create(&hilo_gestion_worker, NULL, manejar_worker, 0);
             pthread_join(hilo_gestion_worker,NULL);
@@ -40,9 +41,28 @@ void* aceptar_conexiones_storage(void* arg){
 
 }
 
+void enviar_tamanio_bloque(int socket_cliente){
+
+t_paquete* paquete_con_tamaño_bloque = crear_paquete(TAMANIO_BLOQUE);
+
+    if (!paquete_con_tamaño_bloque){
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        exit(EXIT_FAILURE);
+    }
+
+    agregar_a_paquete(paquete_con_tamaño_bloque,&block_size,(int) sizeof(block_size));
+
+    enviar_paquete(paquete_con_tamaño_bloque,socket_cliente);
+
+
+
+}
+
+
 void* manejar_worker(){
 
     //A Desarrollar
+
 
     printf("Manejamos la conexion del worker que ingreso \n");
 
