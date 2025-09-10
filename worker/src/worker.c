@@ -14,7 +14,7 @@ int main(int argc, char* argv[]) {
     numero_a_enviar = (uint32_t) strtoul(identificador,NULL,10);
 
     //Esto realmente va como parametro junto al identificador
-    config = config_create("/home/utnso/Desktop/tp-2025-2c-los-fundamentalistas-de-C/worker/src/worker.config"); // Cambiar por la ruta real
+    config = config_create("../src/worker.config"); // Cambiar por la ruta real
     if(config == NULL){
         printf("Error con el config\n");
         return EXIT_FAILURE;
@@ -32,7 +32,7 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Se obtiene desde el archivo config el valor de la IP_MASTER: %s y el valor del PUERTO_MASTER: %s", ip_master, puerto_master);
     log_info(logger, "Se obtiene desde el archivo config el valor de la IP_STORAGE: %s y el valor del PUERTO_STORAGE: %s", ip_storage, puerto_storage);
 
-    //conectar_master();
+    int conexion_master = conectar_master();
     conectar_storage();
 
     return 0;

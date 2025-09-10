@@ -4,6 +4,5 @@
 #include <utils_master.h>
 
 void leer_config_master(t_config* config);
-void conexiones_master();
 
 #endif

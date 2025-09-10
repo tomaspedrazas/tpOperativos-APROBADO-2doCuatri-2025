@@ -29,7 +29,9 @@ extern char* nivel_logueo;
 
 extern uint32_t numero_a_enviar;
 
-void* conectar_master();
+int conectar_master();
 void* conectar_storage();
+void enviar_identificador_master(uint32_t numero, int socket);
+void recibir_ok_master(int socket);
 
 #endif
