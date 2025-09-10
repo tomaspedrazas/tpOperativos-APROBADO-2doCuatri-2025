@@ -1,22 +1,28 @@
 #include "utils_worker.h"
 
-char* identificador;
+char* ruta_archivo_config; //parametro 1
+char* identificador; //parametro 2
+
 int conexion_master;
 char* ip_master;
 char* puerto_master;
 int conexion_storage;
 char* ip_storage;
 char* puerto_storage;
+char* tam_memoria_string;
 int tam_memoria;
+char* retardo_memoria_string;
 int retardo_memoria;
 char* algoritmo_reemplazo;
-char* path_queries;
+char* path_scripts;
 char* nivel_logueo;
 
 uint32_t numero_a_enviar;
 
+int tam_pagina; //tamanio de la pagina(la q recibimos del storage)
 
-int conectar_master(){
+
+void* conectar_master(){
 
     conexion_master = conectar_a_servidor(ip_master,puerto_master,"WORKER conectando a MASTER");
 
@@ -24,7 +30,8 @@ int conectar_master(){
     log_info(logger, "Se conecto el worker con Master, enviando identificador...");
     recibir_ok_master(conexion_master);
     enviar_identificador_master(numero_a_enviar, conexion_master);
-    return conexion_master;
+    
+    return NULL;
 }
 
 void* conectar_storage(){
@@ -32,6 +39,7 @@ void* conectar_storage(){
     conexion_storage = conectar_a_servidor(ip_storage, puerto_storage,"WORKER conectando a STORAGE");
     enviar_ok(WORKER_STORAGE_HANDSHAKE, conexion_storage);
     log_info(logger, "Se conecto el worker con Storage.");
+    recibir_tamanio_bloque(conexion_storage);
 
     return NULL;
 }
@@ -55,6 +63,18 @@ void recibir_ok_master(int socket){ // Ya existe recibir_ok en mensajes.c
        log_error(logger, "Error al recibir el OK del Master");
    } else {
        log_info(logger, "Se recibio el OK del Master, codigo recibido: %d", codigo);
+   }
+    return;
+}
+
+void recibir_tamanio_bloque(int socket){ // Ya existe recibir_ok en mensajes.c
+
+   op_code codigo = recibir_codigo_operacion(socket);
+   if(codigo != TAMANIO_BLOQUE){
+       log_error(logger, "Error al recibir el tamanio del bloque del Storage.");
+   } else {
+        //TODO: deserializar tamanio del bloque enviado por el storage.
+       log_info(logger, "Se recibio el tamanio del bloque del Storage, tamanio: %d", tam_pagina);
    }
     return;
 }

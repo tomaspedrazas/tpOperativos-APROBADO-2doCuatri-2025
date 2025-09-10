@@ -14,24 +14,31 @@
 #include <pthread.h>
 //#include <procesos.h>
 
-extern char* identificador;
+extern char* ruta_archivo_config; //parametro 1
+extern char* identificador; //parametro 2
+
 extern int conexion_master;
 extern char* ip_master;
 extern char* puerto_master;
 extern int conexion_storage;
 extern char* ip_storage;
 extern char* puerto_storage;
+extern char* tam_memoria_string;
 extern int tam_memoria;
+extern char* retardo_memoria_string;
 extern int retardo_memoria;
 extern char* algoritmo_reemplazo;
-extern char* path_queries;
+extern char* path_scripts;
 extern char* nivel_logueo;
 
 extern uint32_t numero_a_enviar;
 
-int conectar_master();
+extern int tam_pagina; //tamanio de la pagina(la q recibimos del storage)
+
+void* conectar_master();
 void* conectar_storage();
 void enviar_identificador_master(uint32_t numero, int socket);
 void recibir_ok_master(int socket);
+void recibir_tamanio_bloque(int socket);
 
 #endif
