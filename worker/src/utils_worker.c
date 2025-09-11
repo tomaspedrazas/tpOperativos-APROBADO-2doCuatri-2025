@@ -28,8 +28,6 @@ void* conectar_master(){
 
     enviar_ok(WORKER_MASTER_HANDSHAKE, conexion_master);
     log_info(logger, "Se conecto el worker con Master, enviando identificador...");
-    recibir_ok_master(conexion_master);
-    enviar_identificador_master(numero_a_enviar, conexion_master);
     
     return NULL;
 }
@@ -76,5 +74,20 @@ void recibir_tamanio_bloque(int socket){ // Ya existe recibir_ok en mensajes.c
         //TODO: deserializar tamanio del bloque enviado por el storage.
        log_info(logger, "Se recibio el tamanio del bloque del Storage, tamanio: %d", tam_pagina);
    }
+    return;
+}
+
+
+void gestionar_master(){
+
+    recibir_ok_master(conexion_master);
+    enviar_identificador_master(numero_a_enviar, conexion_master);
+/*  TODO
+    while(1){
+        op_code codigo_operacion = recibir_codigo_operacion(conexion_master);
+        log_info(logger, "OpCode recibido de Kernel Dispatch: %d", codigo_operacion);
+
+    }*/
+
     return;
 }

@@ -42,6 +42,7 @@ int main(int argc, char* argv[]) {
     conectar_storage();
     conectar_master();
     
+    gestionar_master();
 
     return 0;
 }

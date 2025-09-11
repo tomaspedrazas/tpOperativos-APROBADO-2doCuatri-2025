@@ -40,5 +40,6 @@ void* conectar_storage();
 void enviar_identificador_master(uint32_t numero, int socket);
 void recibir_ok_master(int socket);
 void recibir_tamanio_bloque(int socket);
+void gestionar_master();
 
 #endif
