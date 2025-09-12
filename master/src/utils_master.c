@@ -14,9 +14,13 @@ int servidor_master;
 pthread_mutex_t worker_mutex = PTHREAD_MUTEX_INITIALIZER;
 worker array_workers[MAX_WORKERS];
 int cantidad_workers = 0;
+cola_queries_t cola_queries = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
+sem_t semaforo_queries; // Semáforo para bloquear cuando no hay queries
 
 void conexiones_master()
 {
+    // Inicializar el semáforo (comienza en 0 - bloqueado)
+    sem_init(&semaforo_queries, 0, 0);
 
     servidor_master = iniciar_servidor(puerto_escucha);
 
@@ -41,24 +45,26 @@ void *aceptar_conexiones_master(void *arg)
         {
         case QUERY_CONTROL_HANDSHAKE:
             log_info(logger, "Se conectó el Query Control");
+
+            // Leer el resto del paquete para evitar desfasaje
+            recibir_paquete_vacio(socket_cliente);
+
             pthread_t hilo_gestion_master;
-            pthread_create(&hilo_gestion_master, NULL, manejar_master, 0);
-            pthread_join(hilo_gestion_master, NULL);
+            pthread_create(&hilo_gestion_master, NULL, manejar_master, socket_cliente);
+            pthread_detach(hilo_gestion_master);
             break;
 
         case WORKER_MASTER_HANDSHAKE:
             log_info(logger, "Se conectó un Worker");
+
             // Leer el resto del paquete para evitar desfasaje
-            size_t buffer_size;
-            recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
-            int dummy_data;
-            recv(socket_cliente, &dummy_data, sizeof(int), MSG_WAITALL);
-            
+            recibir_paquete_vacio(socket_cliente);
+
             enviar_ok(WORKER_MASTER_HANDSHAKE, socket_cliente);
             registrar_worker(socket_cliente);
             pthread_t hilo_gestion_worker;
-            pthread_create(&hilo_gestion_worker, NULL, manejar_worker, 0);
-            pthread_join(hilo_gestion_worker, NULL);
+            pthread_create(&hilo_gestion_worker, NULL, manejar_worker, socket_cliente);
+            pthread_detach(hilo_gestion_worker);
             break;
 
         default:
@@ -68,15 +74,36 @@ void *aceptar_conexiones_master(void *arg)
     }
 }
 
-void *manejar_master()
+void *manejar_master(void *arg)
 {
+    int socket_cliente = (int)arg;
+    op_code codigo_operacion = recibir_codigo_operacion(socket_cliente);
+    switch (codigo_operacion)
+    {
+    case ENVIAR_PATH_QUERY_MASTER:
+        log_info(logger, "Query control está enviando el path de un query");
+        char *path_query = recibir_path_query(socket_cliente);
+        if (path_query != NULL)
+        {
+            enviar_path_a_worker(path_query);
+        }
+        break;
+
+    default:
+        log_error(logger, "Se esperaba ENVIAR_PATH_QUERY_MASTER, se recibió op_code %d", codigo_operacion);
+        close(socket_cliente);
+        break;
+    }
 
     return NULL;
 }
 
-void *manejar_worker()
+void *manejar_worker(void *arg)
 {
-
+    int socket_cliente = (int)arg;
+    while(true){
+        procesar_queries_pendientes();
+    }
     return NULL;
 }
 
@@ -92,8 +119,13 @@ void registrar_worker(int socket_cliente)
             .pc = 0,
             .identificador = identificador};
         cantidad_workers++;
+
+        pthread_mutex_unlock(&worker_mutex);
     }
-    pthread_mutex_unlock(&worker_mutex);
+    else
+    {
+        pthread_mutex_unlock(&worker_mutex);
+    }
 }
 
 int recibir_identificador(int socket_cliente)
@@ -106,13 +138,136 @@ int recibir_identificador(int socket_cliente)
         close(socket_cliente);
         return -1;
     }
-    
-    // Recibir el tamaño del buffer, esto es innecesario, podríamos crear otro protocolo para cuando sabemos el formato de lo que se recibe?
+
+    // Recibir el tamaño del buffer
     size_t buffer_size;
     recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
-    
+
     // Recibir el identificador
     recv(socket_cliente, &identificador, sizeof(uint32_t), MSG_WAITALL);
     log_info(logger, "Se recibió el identificador %d del Worker", identificador);
     return identificador;
+}
+
+char *recibir_path_query(int socket_cliente)
+{
+    // Recibir el tamaño del buffer
+    size_t buffer_size;
+    recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+    // Recibir el path
+    char *path = malloc(buffer_size);
+    recv(socket_cliente, path, buffer_size, MSG_WAITALL);
+
+    if (path == NULL)
+    {
+        log_error(logger, "Error al recibir el path del query");
+        return;
+    }
+    if (path != NULL)
+    {
+        log_info(logger, "Se recibió el path del query: %s", path);
+        return path;
+    }
+}
+
+bool enviar_path_a_worker(char *path)
+{
+    log_info(logger, "Intentando enviar el path del query a un Worker: %s", path);
+
+    int worker_index = encontrar_worker_disponible();
+    if (worker_index != -1)
+    {
+        enviar_a_worker_especifico(worker_index, path);
+        free(path);
+        return true;
+    }
+
+    // No hay workers disponibles, agregar a cola y señalizar el semáforo
+    log_warning(logger, "No hay Workers disponibles, agregando query a cola pendiente: %s", path);
+    
+    pthread_mutex_lock(&cola_queries.mutex);
+    
+    // Expandir la cola si es necesario
+    if (cola_queries.count >= cola_queries.capacity) {
+        cola_queries.capacity = (cola_queries.capacity == 0) ? 10 : cola_queries.capacity * 2;
+        cola_queries.queries_pendientes = realloc(cola_queries.queries_pendientes, 
+                                                 cola_queries.capacity * sizeof(char*));
+    }
+    
+    // Agregar la query a la cola (NO hacer free del path)
+    cola_queries.queries_pendientes[cola_queries.count] = path;
+    cola_queries.count++;
+    
+    pthread_mutex_unlock(&cola_queries.mutex);
+    
+    // Señalizar que hay una query pendiente
+    sem_post(&semaforo_queries);
+    
+    log_info(logger, "Query agregada a cola pendiente. Total queries: %d", cola_queries.count);
+    return false;
+}
+
+void procesar_queries_pendientes() {
+    // Esperar hasta que haya queries pendientes
+    sem_wait(&semaforo_queries);
+    
+    log_info(logger, "Procesando queries pendientes...");
+    
+    pthread_mutex_lock(&cola_queries.mutex);
+    
+    // Procesar queries de forma segura
+    int i = 0;
+    while (i < cola_queries.count) {
+        char *path = cola_queries.queries_pendientes[i];
+        
+        // Buscar worker disponible
+        int worker_index = encontrar_worker_disponible();
+        if (worker_index != -1) {
+            // Enviar sin locks
+            enviar_a_worker_especifico(worker_index, path);
+            
+            // Remover query de la cola
+            for (int j = i; j < cola_queries.count - 1; j++) {
+                cola_queries.queries_pendientes[j] = cola_queries.queries_pendientes[j + 1];
+            }
+            cola_queries.count--;
+            free(path);
+            // No incrementar i porque removimos un elemento
+        } else {
+            // No hay workers disponibles, salir del loop
+            log_info(logger, "No hay más workers disponibles, saliendo del procesamiento de queries pendientes.");
+            break;
+        }
+    }
+    
+    pthread_mutex_unlock(&cola_queries.mutex);
+}
+
+// Busca un worker disponible y lo marca como ocupado
+int encontrar_worker_disponible()
+{
+    pthread_mutex_lock(&worker_mutex);
+    for (int i = 0; i < cantidad_workers; i++)
+    {
+        if (!array_workers[i].ocupado)
+        {
+            array_workers[i].ocupado = true;
+            pthread_mutex_unlock(&worker_mutex);
+            return i; // Retorna el índice del worker
+        }
+    }
+    pthread_mutex_unlock(&worker_mutex);
+    return -1; // No hay workers disponibles
+}
+
+void enviar_a_worker_especifico(int worker_index, char *path) {
+    t_paquete *paquete = crear_paquete(ENVIAR_PATH_MASTER_WORKER);
+    size_t tamanio_path = strlen(path) + 1;
+    agregar_a_paquete(paquete, path, tamanio_path);
+    enviar_paquete(paquete, array_workers[worker_index].socket);
+    eliminar_paquete(paquete);
+    
+    log_info(logger, "Se envió el path del query al Worker %d: %s", 
+             array_workers[worker_index].identificador, path);
 }

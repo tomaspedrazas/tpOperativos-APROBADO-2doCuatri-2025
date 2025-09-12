@@ -46,3 +46,12 @@ void recibir_ok(int socket)
     recv(socket, &_, sizeof(_), MSG_WAITALL);
     return;
 }
+
+void recibir_paquete_vacio(int socket)
+{
+    size_t tamaño_buffer;
+    int dummy_data;
+
+    recv(socket, &tamaño_buffer, sizeof(size_t), MSG_WAITALL);
+    recv(socket, &dummy_data, sizeof(int), MSG_WAITALL);
+}

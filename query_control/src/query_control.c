@@ -2,6 +2,7 @@
 #include <query_control.h>
 
 char *ruta_archivo_config;
+char *archivo_query;
 char *ip_master;
 char *puerto_master;
 char *log_level;
@@ -11,7 +12,7 @@ int main(int argc, char *argv[])
 {
   saludar("query_control");
 
-  if (argc < 2)
+  if (argc < 3)
   {
     printf("Por favor ingrese un argumento.\n");
     return 1;
@@ -19,6 +20,8 @@ int main(int argc, char *argv[])
 
   ruta_archivo_config = malloc(strlen(argv[1]) + 1); // Asegurate que el tamaño sea suficiente
   strcpy(ruta_archivo_config, argv[1]);
+  archivo_query = malloc(strlen(argv[2]) + 1);
+  strcpy(archivo_query, argv[2]);
 
   printf("Se recibe de lo ingresado por el usuario la ruta %s \n", ruta_archivo_config);
 
@@ -67,10 +70,23 @@ void conexiones_query_control()
 
   log_info(logger, "## Conexión al Master exitosa. IP: %s, Puerto: %s", ip_master, puerto_master);
 
+  enviar_path_query(archivo_query, socket_master);
+
   while (1)
   {
 
     // Desarollar luego para que no muera el Query_Control
     usleep(1000);
   }
+}
+
+void enviar_path_query(char *path, int socket)
+{
+  t_paquete *paquete = crear_paquete(ENVIAR_PATH_QUERY_MASTER);
+  size_t tamanio_path = strlen(path) + 1; // +1 para el caracter nulo
+  agregar_a_paquete(paquete, path, tamanio_path);
+  enviar_paquete(paquete, socket);
+  eliminar_paquete(paquete);
+
+  log_info(logger, "Se envió el path %s del query al Master", path);
 }

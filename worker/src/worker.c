@@ -5,7 +5,7 @@
 int main(int argc, char* argv[]) {
 
     if (argc < 3) {
-        printf("Por favor ingrese un argumento.\n");
+        printf("Por favor ingrese 2 argumentos.\n");
         return 1;
     }
 

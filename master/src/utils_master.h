@@ -9,6 +9,16 @@
 #include <utils/conexiones.h>
 #include <utils/mensajes.h>
 #include <pthread.h>
+#include <semaphore.h>
+
+typedef struct {
+    char** queries_pendientes;
+    int count;
+    int capacity;
+    pthread_mutex_t mutex;
+} cola_queries_t;
+
+extern cola_queries_t cola_queries;
 
 extern char* puerto_escucha;
 
@@ -24,5 +34,7 @@ void* manejar_master();
 void* manejar_worker();
 void registrar_worker(int socket_cliente);
 int recibir_identificador(int socket_cliente);
+char *recibir_path_query(int socket_cliente);
+bool enviar_path_a_worker(char *path_query);
 
 #endif

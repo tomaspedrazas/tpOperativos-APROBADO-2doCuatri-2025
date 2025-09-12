@@ -1,40 +1,41 @@
 #include "utils_worker.h"
 
-char* ruta_archivo_config; //parametro 1
-char* identificador; //parametro 2
+char *ruta_archivo_config; // parametro 1
+char *identificador;       // parametro 2
 
 int conexion_master;
-char* ip_master;
-char* puerto_master;
+char *ip_master;
+char *puerto_master;
 int conexion_storage;
-char* ip_storage;
-char* puerto_storage;
-char* tam_memoria_string;
+char *ip_storage;
+char *puerto_storage;
+char *tam_memoria_string;
 int tam_memoria;
-char* retardo_memoria_string;
+char *retardo_memoria_string;
 int retardo_memoria;
-char* algoritmo_reemplazo;
-char* path_scripts;
-char* nivel_logueo;
+char *algoritmo_reemplazo;
+char *path_scripts;
+char *nivel_logueo;
 
 uint32_t numero_a_enviar;
 
-int tam_pagina; //tamanio de la pagina(la q recibimos del storage)
+int tam_pagina; // tamanio de la pagina(la q recibimos del storage)
 
+void *conectar_master()
+{
 
-void* conectar_master(){
-
-    conexion_master = conectar_a_servidor(ip_master,puerto_master,"WORKER conectando a MASTER");
+    conexion_master = conectar_a_servidor(ip_master, puerto_master, "WORKER conectando a MASTER");
 
     enviar_ok(WORKER_MASTER_HANDSHAKE, conexion_master);
     log_info(logger, "Se conecto el worker con Master, enviando identificador...");
-    
+
     return NULL;
 }
 
-void* conectar_storage(){
+void *conectar_storage()
+{
 
-    conexion_storage = conectar_a_servidor(ip_storage, puerto_storage,"WORKER conectando a STORAGE");
+    conexion_storage = conectar_a_servidor(ip_storage, puerto_storage, "WORKER conectando a STORAGE");
     enviar_ok(WORKER_STORAGE_HANDSHAKE, conexion_storage);
     log_info(logger, "Se conecto el worker con Storage.");
     recibir_tamanio_bloque(conexion_storage);
@@ -42,11 +43,12 @@ void* conectar_storage(){
     return NULL;
 }
 
-void enviar_identificador_master(uint32_t numero, int socket){
+void enviar_identificador_master(uint32_t numero, int socket)
+{
 
-    t_paquete* paquete = crear_paquete(WORKER_ENVIAR_IDENTIFICADOR);
-    agregar_a_paquete(paquete,&numero,sizeof(uint32_t));
-    enviar_paquete(paquete,socket);
+    t_paquete *paquete = crear_paquete(WORKER_ENVIAR_IDENTIFICADOR);
+    agregar_a_paquete(paquete, &numero, sizeof(uint32_t));
+    enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
 
     log_info(logger, "Se envio el identificador %d al Master", numero);
@@ -54,40 +56,87 @@ void enviar_identificador_master(uint32_t numero, int socket){
     return;
 }
 
-void recibir_ok_master(int socket){ // Ya existe recibir_ok en mensajes.c
+void recibir_ok_master(int socket)
+{ // Ya existe recibir_ok en mensajes.c
 
-   op_code codigo = recibir_codigo_operacion(socket);
-   if(codigo != WORKER_MASTER_HANDSHAKE){
-       log_error(logger, "Error al recibir el OK del Master");
-   } else {
-       log_info(logger, "Se recibio el OK del Master, codigo recibido: %d", codigo);
-   }
+    op_code codigo = recibir_codigo_operacion(socket);
+    if (codigo != WORKER_MASTER_HANDSHAKE)
+    {
+        log_error(logger, "Error al recibir el OK del Master");
+    }
+    else
+    {
+        log_info(logger, "Se recibio el OK del Master, codigo recibido: %d", codigo);
+    }
+    recibir_paquete_vacio(socket);
     return;
 }
 
-void recibir_tamanio_bloque(int socket){ // Ya existe recibir_ok en mensajes.c
+void recibir_tamanio_bloque(int socket)
+{ // Ya existe recibir_ok en mensajes.c
 
-   op_code codigo = recibir_codigo_operacion(socket);
-   if(codigo != TAMANIO_BLOQUE){
-       log_error(logger, "Error al recibir el tamanio del bloque del Storage.");
-   } else {
-        //TODO: deserializar tamanio del bloque enviado por el storage.
-       log_info(logger, "Se recibio el tamanio del bloque del Storage, tamanio: %d", tam_pagina);
-   }
+    op_code codigo = recibir_codigo_operacion(socket);
+    if (codigo != TAMANIO_BLOQUE)
+    {
+        log_error(logger, "Error al recibir el tamanio del bloque del Storage.");
+    }
+    else
+    {
+        // TODO: deserializar tamanio del bloque enviado por el storage.
+        log_info(logger, "Se recibio el tamanio del bloque del Storage, tamanio: %d", tam_pagina);
+    }
     return;
 }
 
-
-void gestionar_master(){
+void gestionar_master()
+{
 
     recibir_ok_master(conexion_master);
     enviar_identificador_master(numero_a_enviar, conexion_master);
-/*  TODO
-    while(1){
+    while (1)
+    {
         op_code codigo_operacion = recibir_codigo_operacion(conexion_master);
-        log_info(logger, "OpCode recibido de Kernel Dispatch: %d", codigo_operacion);
+        log_info(logger, "op_code recibido de master: %d", codigo_operacion);
 
-    }*/
+        switch (codigo_operacion)
+        {
+        case ENVIAR_PATH_MASTER_WORKER:
+            char *path = recibir_path_query_de_master(conexion_master);
+            if (path != NULL)
+            {
+                log_info(logger, "Se recibio el path del query: %s", path);
+                free(path);
+            }
+            break;
+        default:
+            log_warning(logger, "Se esperaba ENVIAR_PATH_MASTER_WORKER, se recibió op_code: %d", codigo_operacion);
+        }
 
-    return;
+        return;
+    }
+}
+
+char *recibir_path_query_de_master(int conexion_master){
+    // Recibir el tamaño del buffer
+    size_t buffer_size;
+    recv(conexion_master, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+    // Recibir el path directamente
+    char *path = malloc(buffer_size);
+    if (path == NULL) {
+        log_error(logger, "Error al asignar memoria para el path");
+        return NULL;
+    }
+    
+    ssize_t bytes_recibidos = recv(conexion_master, path, buffer_size, MSG_WAITALL);
+    if (bytes_recibidos <= 0) {
+        log_error(logger, "Error al recibir el path del query");
+        free(path);
+        return NULL;
+    }
+
+    // Asegurar null termination
+    path[buffer_size - 1] = '\0';
+    
+    return path;
 }

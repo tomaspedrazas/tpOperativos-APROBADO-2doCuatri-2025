@@ -45,7 +45,7 @@ int iniciar_servidor(char *puerto)
 
 int esperar_cliente(int socket_servidor, char *descripcion)
 {
-    log_info(logger,"esperando cliente");
+    log_info(logger,"Esperando cliente en el socket %d...", socket_servidor);
     int socket_cliente = accept(socket_servidor, NULL, NULL);
 
     if (socket_cliente == -1) {
@@ -83,6 +83,7 @@ int conectar_a_servidor(char *ip, char *puerto, char *descripcion)
     }
 
     // Ahora que tenemos el socket, vamos a conectarlo
+    log_info(logger, "Conectando a %s:%s...", ip, puerto);
     while (connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen) == -1)
     {
         log_trace(logger, "Reintentando conexion %s:%s %s...", ip, puerto, descripcion);

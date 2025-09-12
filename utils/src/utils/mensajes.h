@@ -22,6 +22,8 @@
 op_code recibir_codigo_operacion(int socket);
 void enviar_ok(op_code codigo_operacion, int socket);
 void recibir_ok(int socket);
+void validar_buffer(int socket);
+void recibir_paquete_vacio(int socket);
 
 
 #endif
