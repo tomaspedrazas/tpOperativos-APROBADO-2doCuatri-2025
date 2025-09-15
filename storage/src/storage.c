@@ -1,5 +1,6 @@
 #include <utils/hello.h>
 #include <storage.h>
+#include <filesystem.h>
 
 
 
@@ -42,7 +43,12 @@ int main(int argc, char* argv[]) {
 
     obtener_valores_de_archivo_superbloc();
 
+    iniciar_filesystem();
+
+
     conexiones_storage();
+
+
 
 }
 

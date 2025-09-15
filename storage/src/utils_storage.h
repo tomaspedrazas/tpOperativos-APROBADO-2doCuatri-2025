@@ -4,11 +4,13 @@
 #include <commons/string.h>
 #include <commons/config.h>
 #include <commons/error.h>
+#include <commons/bitarray.h>
 #include <utils/shared.h>
 #include <utils/conexiones.h>
 #include <utils/mensajes.h>
 #include <string.h>
 #include <pthread.h>
+#include <string.h>
 
 
 extern char* puerto_escucha_storage;
@@ -26,6 +28,11 @@ extern int fs_size;
 extern char* block_size_cadena;
 extern int block_size;
 extern t_config* archivo_superbloc;
+extern char* ruta_archivo_bitmap;
+
+extern FILE* archivo_bitmap;
+
+extern int cantidad_bloques;
 
 void conexiones_storage();
 void* aceptar_conexiones_storage(void* arg);

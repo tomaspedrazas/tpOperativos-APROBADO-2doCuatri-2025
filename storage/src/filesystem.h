@@ -1,0 +1,25 @@
+#ifndef FILESYSTEM_H
+#define FILESYSTEM_H
+
+#include <commons/log.h>
+#include <commons/string.h>
+#include <commons/config.h>
+#include <commons/error.h>
+#include <commons/bitarray.h>
+#include <utils/shared.h>
+#include <utils/conexiones.h>
+#include <utils/mensajes.h>
+#include <string.h>
+#include <pthread.h>
+#include <utils_storage.h>
+#include <sys/mman.h>
+#include <fcntl.h>
+
+void iniciar_filesystem();
+void armar_archivo_bitmap_nuevo();
+leer_archivo_bitmap();
+
+
+
+
+#endif
