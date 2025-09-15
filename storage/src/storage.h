@@ -12,5 +12,7 @@ void obtener_valores_de_archivo_superbloc();
 
 void leer_superbloc_config(t_config* config);
 
+void liberar_recursos(t_log* logger,t_config* config_storage,t_config* config_superbloc);
+
 
 #endif

@@ -25,11 +25,9 @@ void iniciar_filesystem(){
 
         string_append(&ruta_archivo_bitmap,"/bitmap.bin");
 
-        armar_archivo_bitmap_nuevo(archivo_bitmap);
+        armar_archivo_bitmap_nuevo();
 
-         free(ruta_archivo_bitmap);
-
-         fclose(archivo_bitmap);
+        free(ruta_archivo_bitmap);
 
     }    
     
@@ -45,22 +43,24 @@ void armar_archivo_bitmap_nuevo(){
 
      int tamanio_bytes = (cantidad_bloques + 7)/8;
 
-    int archivo_bitmap =  open(ruta_archivo_bitmap, O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+    FILE* archivo_bitmap =  fopen(ruta_archivo_bitmap,"wb+");
 
-     if (archivo_bitmap == -1) {
+     if (archivo_bitmap == NULL) {
         perror("Error creando archivo");
-        return EXIT_FAILURE;
+        exit(EXIT_FAILURE);
     }
 
-    ftruncate(archivo_bitmap,tamanio_bytes);
+    int fd= fileno(archivo_bitmap);
+
+    ftruncate(fd,tamanio_bytes);
 
     // 3️ Mapear el archivo en memoria
 
-    void* bitmap_mem = mmap(NULL, tamanio_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, archivo_bitmap, 0);
+    void* bitmap_mem = mmap(NULL, tamanio_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (bitmap_mem == MAP_FAILED) {
         perror("Error en mmap");
-        close(archivo_bitmap);
-        return EXIT_FAILURE;
+        fclose(archivo_bitmap);
+        exit(EXIT_FAILURE);
     }
 
     // 4️ Crear el bitarray sobre la memoria mapeada
@@ -68,7 +68,7 @@ void armar_archivo_bitmap_nuevo(){
 
     // 5️ Inicializar todos los bits en 0 (bloques ocupados/libres)
     for (int i = 0; i < cantidad_bloques; i++) {
-        bitarray_clean_bit(bitmap, i); // 0 → libre
+        bitarray_clean_bit(bitmap, i); // 1 → libre
     }
 
     if (msync(bitmap_mem, tamanio_bytes, MS_SYNC) == -1) {
@@ -76,9 +76,14 @@ void armar_archivo_bitmap_nuevo(){
     }
 
     bitarray_destroy(bitmap);
+
+
     munmap(bitmap_mem, tamanio_bytes);
 
+
     fclose(archivo_bitmap);
+
+    printf("Se armo el bitarray en el archivo y se asocio \n");
 
 }
 

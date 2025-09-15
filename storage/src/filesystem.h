@@ -17,7 +17,7 @@
 
 void iniciar_filesystem();
 void armar_archivo_bitmap_nuevo();
-leer_archivo_bitmap();
+void leer_archivo_bitmap();
 
 
 

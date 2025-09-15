@@ -48,6 +48,8 @@ int main(int argc, char* argv[]) {
 
     conexiones_storage();
 
+    liberar_recursos(logger,config,archivo_superbloc);
+
 
 
 }
@@ -101,7 +103,18 @@ void leer_superbloc_config(t_config* archivo_superbloc){
 
     block_size = config_get_int_value(archivo_superbloc,"BLOCK_SIZE");
 
-    printf("El valor del fs_size obtenido es: %d y el valor del block_size obtenido es: %d \n",block_size,fs_size);
+    printf("El valor del fs_size obtenido es: %d y el valor del block_size obtenido es: %d \n",fs_size,block_size);
+
+}
+
+
+void liberar_recursos(t_log* logger,t_config* config_storage,t_config* config_superbloc){
+
+    config_destroy(config_superbloc);
+    config_destroy(config_storage);
+
+    //log_destroy(logger); // Descomentar luego de hacer todas las pruebas
+
 
 }
 
