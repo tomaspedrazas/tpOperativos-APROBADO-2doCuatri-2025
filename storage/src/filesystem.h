@@ -9,15 +9,18 @@
 #include <utils/shared.h>
 #include <utils/conexiones.h>
 #include <utils/mensajes.h>
+#include <utils/estructuras.h>
 #include <string.h>
 #include <pthread.h>
 #include <utils_storage.h>
 #include <sys/mman.h>
 #include <fcntl.h>
 
+
 void iniciar_filesystem();
 void armar_archivo_bitmap_nuevo();
 void leer_archivo_bitmap();
+void armar_archivo_hash_index_nuevo();
 
 
 

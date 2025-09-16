@@ -3,16 +3,24 @@
 FILE* archivo_bitmap;
 char* ruta_archivo_bitmap;
 int cantidad_bloques;
+char* ruta_archivo_hash_index;
+FILE* archivo_hash_index;
 
 void iniciar_filesystem(){
 
     printf("Iniciamos el FileSystem \n");
 
+    cantidad_bloques = fs_size / block_size; //Defino la cantidad de Bloques 
+
     long tamanio_punto_montaje = sizeof(punto_montaje);
 
     long tamanio_nombre_archivo_bitmap = sizeof("bitmap.bin");
 
+    long tamanio_nombre_archivo_hash_index = sizeof("blocks_hash_index.config");
+
     ruta_archivo_bitmap = malloc((long) tamanio_punto_montaje + (long) tamanio_nombre_archivo_bitmap + 1L);
+
+    ruta_archivo_hash_index = malloc((long) tamanio_punto_montaje + (long) tamanio_nombre_archivo_hash_index + 1L);
 
     if (!ruta_archivo_bitmap) {
         perror("Error en malloc de la ruta del archivo de bitmap");
@@ -20,14 +28,24 @@ void iniciar_filesystem(){
 
     ruta_archivo_bitmap = string_duplicate(punto_montaje);
 
+    ruta_archivo_hash_index = string_duplicate(punto_montaje);
+
 
     if(fresh_start_booleano == true){
 
         string_append(&ruta_archivo_bitmap,"/bitmap.bin");
 
+        string_append(&ruta_archivo_hash_index,"/blocks_hash_index.config");
+
         armar_archivo_bitmap_nuevo();
 
+        armar_archivo_hash_index_nuevo();
+
         free(ruta_archivo_bitmap);
+
+        free(ruta_archivo_hash_index);
+
+
 
     }    
     
@@ -39,14 +57,13 @@ void armar_archivo_bitmap_nuevo(){
 
      printf("Armamos el archivo de Bitmap \n");
 
-     cantidad_bloques = fs_size / block_size; //Defino la cantidad de Bloques 
 
      int tamanio_bytes = (cantidad_bloques + 7)/8;
 
-    FILE* archivo_bitmap =  fopen(ruta_archivo_bitmap,"wb+");
+     archivo_bitmap =  fopen(ruta_archivo_bitmap,"wb+");
 
      if (archivo_bitmap == NULL) {
-        perror("Error creando archivo");
+        perror("Error creando archivo de bitmap");
         exit(EXIT_FAILURE);
     }
 
@@ -86,6 +103,47 @@ void armar_archivo_bitmap_nuevo(){
     printf("Se armo el bitarray en el archivo y se asocio \n");
 
 }
+
+
+void armar_archivo_hash_index_nuevo(){
+
+    printf("Armamos el archivo de blocks_hash_index.config \n");
+
+    archivo_hash_index = fopen(ruta_archivo_hash_index,"w+");
+
+    if (archivo_hash_index == NULL) {
+        perror("Error creando archivo de hash_index");
+        exit(EXIT_FAILURE);
+    }
+
+    crear_lista_bloques(cantidad_bloques);
+
+    for(int i=0;i<list_size(lista_bloques);i++){
+
+     t_bloque_fisico* bloque = malloc(sizeof(t_bloque_fisico));
+
+    // Nombre
+    bloque->nombre = malloc(16);
+    snprintf(bloque->nombre, 16, "block%04d", i);
+
+    // Stream distinto basado en el nombre
+    bloque->tamanio = strlen(bloque->nombre);
+    bloque->stream = malloc(bloque->tamanio);
+    memcpy(bloque->stream, bloque->nombre, bloque->tamanio);
+
+
+    // Hash MD5 del contenido del bloque
+    bloque->hash = crypto_md5(bloque->stream, bloque->tamanio);
+
+    fprintf(archivo_hash_index, "%s=%s\n", bloque->hash, bloque->nombre);
+
+    }
+
+    fclose(archivo_hash_index);
+
+
+}
+
 
 
 

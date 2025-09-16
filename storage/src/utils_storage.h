@@ -29,8 +29,10 @@ extern char* block_size_cadena;
 extern int block_size;
 extern t_config* archivo_superbloc;
 extern char* ruta_archivo_bitmap;
+extern char* ruta_archivo_hash_index;
 
 extern FILE* archivo_bitmap;
+extern FILE* archivo_hash_index;
 
 extern int cantidad_bloques;
 
