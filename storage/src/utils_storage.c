@@ -54,7 +54,7 @@ t_paquete* paquete_con_tamaño_bloque = crear_paquete(TAMANIO_BLOQUE);
 
     enviar_paquete(paquete_con_tamaño_bloque,socket_cliente);
 
-    log_info(logger, "Se envia paquete con tamanio del bloque a Worker.");
+    log_info(logger, "Se envia paquete con tamanio del bloque a Worker. El tamanio enviado es: %d", block_size);
 
 }
 

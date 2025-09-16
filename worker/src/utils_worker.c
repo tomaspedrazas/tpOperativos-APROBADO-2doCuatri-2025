@@ -82,7 +82,11 @@ void recibir_tamanio_bloque(int socket)
     }
     else
     {
-        // TODO: deserializar tamanio del bloque enviado por el storage.
+        size_t buffer_size;
+        recv(socket, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+        recv(socket, &tam_pagina, sizeof(int), MSG_WAITALL);
+        
         log_info(logger, "Se recibio el tamanio del bloque del Storage, tamanio: %d", tam_pagina);
     }
     return;
@@ -106,7 +110,11 @@ void gestionar_master()
             {
                 log_info(logger, "Se recibio el path del query: %s", path);
                 free(path);
+
             }
+
+            //TODO: Chequear q info mas recibo, id_query y PC; y mandarla al ciclo de instrucciones
+
             break;
         default:
             log_warning(logger, "Se esperaba ENVIAR_PATH_MASTER_WORKER, se recibió op_code: %d", codigo_operacion);
