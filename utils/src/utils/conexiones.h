@@ -17,6 +17,6 @@
 int iniciar_servidor(char *puerto);
 int esperar_cliente(int socket_servidor, char* descripcion);
 int conectar_a_servidor(char *ip, char *puerto, char* descripcion);
-
+void cerrar_socket(int socket_fd);
 #endif
 

@@ -2,6 +2,7 @@
 #include <string.h>
 #include <errno.h>
 
+
 int iniciar_servidor(char *puerto)
 {
     struct addrinfo hints, *servinfo;
@@ -95,4 +96,12 @@ int conectar_a_servidor(char *ip, char *puerto, char *descripcion)
     log_trace(logger, "Conexion con servidor %s:%s %s exitosa!", ip, puerto, descripcion);
 
     return socket_cliente;
+}
+
+void cerrar_socket(int socket_fd) {
+    if(close(socket_fd) == -1) {
+        perror("Error al cerrar socket");
+    } else {
+        printf("Socket %d cerrado correctamente\n", socket_fd);
+    }
 }

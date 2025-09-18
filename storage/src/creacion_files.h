@@ -1,0 +1,22 @@
+#ifndef CREACION_FILES_H
+#define CREACION_FILES_H
+
+#include <commons/log.h>
+#include <commons/string.h>
+#include <commons/config.h>
+#include <commons/error.h>
+#include <commons/bitarray.h>
+#include <utils/shared.h>
+#include <utils/conexiones.h>
+#include <utils/mensajes.h>
+#include <utils/estructuras.h>
+#include <string.h>
+#include <pthread.h>
+#include <sys/mman.h>
+#include <fcntl.h>
+
+void crear_metadata(const char* ruta_metadata, const char* estado, const int* bloques, int cantidad_bloques, size_t tamanio);
+
+void crear_logical_blocks(const char* dir_logical, const int* bloques, int cantidad_bloques);
+
+#endif

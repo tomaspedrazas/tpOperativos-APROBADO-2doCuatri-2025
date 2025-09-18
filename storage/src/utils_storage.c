@@ -1,6 +1,7 @@
 #include <utils_storage.h>
 
 int servidor_storage;
+int cantidad_workers;
 
 void conexiones_storage(){
 
@@ -24,11 +25,17 @@ void* aceptar_conexiones_storage(void* arg){
         cod_operacion = recibir_codigo_operacion(socket_cliente);
         switch (cod_operacion) {
             case WORKER_STORAGE_HANDSHAKE:
-            log_info(logger, "Se conectó un Worker");
+            aumentar_contador_worker(&cantidad_workers);
+            log_info(logger,"##Se conecta el Worker %s - Cantidad de Workers: %d","Colocar Worker ID",cantidad_workers);
             enviar_tamanio_bloque(socket_cliente);
+
+            int* socket_puntero = malloc(sizeof(int));
+
+            *socket_puntero = socket_cliente;
+
             pthread_t hilo_gestion_worker;
-            pthread_create(&hilo_gestion_worker, NULL, manejar_worker, 0);
-            pthread_join(hilo_gestion_worker,NULL);
+            pthread_create(&hilo_gestion_worker, NULL, manejar_worker, socket_puntero);
+            pthread_detach(hilo_gestion_worker);
             break;
 
             default:
@@ -59,12 +66,29 @@ t_paquete* paquete_con_tamaño_bloque = crear_paquete(TAMANIO_BLOQUE);
 }
 
 
-void* manejar_worker(){
+void* manejar_worker(void *arg){
 
-    //A Desarrollar
+    int socket_worker = *(int*)arg;
+    free(arg); // Liberamos el puntero que se pasó
 
 
     printf("Manejamos la conexion del worker que ingreso \n");
 
-    return NULL;
-}
+    while(1) {
+        int cod_operacion = recibir_codigo_operacion(socket_worker);
+
+        if(cod_operacion == 0) { // Suponemos 0 = desconexión
+
+            decrementar_contador_worker(&cantidad_workers);
+            usleep(1000);
+            log_info(logger,"#Se desconecta el Worker %s - Cantidad de Workers: %d","Colocar Worker ID",cantidad_workers);
+            break;
+        }
+
+     }
+
+    cerrar_socket(socket_worker);
+    
+    pthread_exit(NULL);
+
+ }

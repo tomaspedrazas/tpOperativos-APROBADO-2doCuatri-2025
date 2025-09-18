@@ -1,0 +1,12 @@
+#ifndef SEMAFOROS_STORAGE_H
+#define SEMAFOROS_STORAGE_H
+
+#include <pthread.h>
+
+extern pthread_mutex_t mutex_contador_worker;
+
+void aumentar_contador_worker(int *contador_worker);
+
+void decrementar_contador_worker(int *contador_worker);
+
+#endif

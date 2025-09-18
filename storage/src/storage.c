@@ -1,6 +1,6 @@
 #include <utils/hello.h>
 #include <storage.h>
-#include <filesystem.h>
+#include <iniciar_filesystem.h>
 
 
 
@@ -18,8 +18,14 @@ int fs_size;
 int block_size;
 t_config* archivo_superbloc;
 
+
+
+
+
 int main(int argc, char* argv[]) {
     saludar("storage");
+
+    cantidad_workers = 0;
     
     config = config_create("../src/storage.config");
 

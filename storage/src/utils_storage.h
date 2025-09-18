@@ -11,6 +11,9 @@
 #include <string.h>
 #include <pthread.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <semaforos_storage.h>
 
 
 extern char* puerto_escucha_storage;
@@ -30,15 +33,18 @@ extern int block_size;
 extern t_config* archivo_superbloc;
 extern char* ruta_archivo_bitmap;
 extern char* ruta_archivo_hash_index;
+extern char* ruta_archivo_bloques_fisicos;
+extern char* ruta_archivo_files;
 
 extern FILE* archivo_bitmap;
 extern FILE* archivo_hash_index;
 
 extern int cantidad_bloques;
+extern int cantidad_workers;
 
 void conexiones_storage();
 void* aceptar_conexiones_storage(void* arg);
-void* manejar_worker();
+void* manejar_worker(void* arg);
 void enviar_tamanio_bloque(int socket_cliente);
 
 #endif
