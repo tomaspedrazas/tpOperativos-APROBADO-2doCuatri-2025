@@ -36,8 +36,9 @@ typedef enum {
 
 typedef struct {
     int id_query;
-    char* path_query;
     int pc_query;
+    int longitud_path;
+    char* path_query;
 }t_query;
 
 #endif

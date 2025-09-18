@@ -42,5 +42,8 @@ void recibir_ok_master(int socket);
 void recibir_tamanio_bloque(int socket);
 void gestionar_master();
 char *recibir_path_query_de_master(int conexion_master);
+t_query *recibir_query_de_master(int conexion_master);
+t_query* deserializar_query(t_buffer* buffer);
+void* gestionar_query(t_query* query);
 
 #endif
