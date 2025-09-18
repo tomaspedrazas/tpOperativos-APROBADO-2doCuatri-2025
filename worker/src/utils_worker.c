@@ -27,7 +27,7 @@ void *conectar_master()
     conexion_master = conectar_a_servidor(ip_master, puerto_master, "WORKER conectando a MASTER");
 
     enviar_ok(WORKER_MASTER_HANDSHAKE, conexion_master);
-    log_info(logger, "Se conecto el worker con Master, enviando identificador...");
+    log_info(logger, "Se conecto el worker con Master");
 
     return NULL;
 }
@@ -105,15 +105,7 @@ void gestionar_master()
         switch (codigo_operacion)
         {
         case ENVIAR_PATH_MASTER_WORKER:
-            char *path = recibir_path_query_de_master(conexion_master);
-            if (path != NULL)
-            {
-                log_info(logger, "Se recibio el path del query: %s", path);
-                free(path);
-
-            }
-
-            //TODO: Chequear q info mas recibo, id_query y PC; y mandarla al ciclo de instrucciones
+            t_query query_recibida = recibir_query_de_master(conexion_master);
 
             break;
         default:
@@ -148,3 +140,81 @@ char *recibir_path_query_de_master(int conexion_master){
     
     return path;
 }
+
+t_query* recibir_query_de_master(int conexion_master){ 
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    
+    if (!paquete) {
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        break;
+    }
+    paquete->codigo_operacion = ENVIAR_PATH_MASTER_WORKER;
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        log_error(logger, "Fallo al reservar memoria para buffer.");
+        free(paquete);
+        break;
+    }
+
+    uint32_t size_tmp = 0;
+    int size_recv = recv(conexion_master, &size_tmp, sizeof(uint32_t), MSG_WAITALL);
+    paquete->buffer->size = size_tmp;
+    if (size_recv <= 0) {
+        log_error(logger, "[Worker] Error al recibir tamaño del buffer");
+        free(paquete->buffer);
+        free(paquete);
+        break;
+    }
+
+    log_info(logger, "[Worker] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    if (!paquete->buffer->stream) {
+        log_error(logger, "[Worker] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
+        free(paquete->buffer);
+        free(paquete);
+        break;
+    }
+
+    int bytes_stream = recv(conexion_master, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (bytes_stream <= 0) {
+        log_error(logger, "[Worker] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        break;
+    }
+
+    // Debug modularizado
+    //debug_pcb_buffer(paquete, logger);
+    // Solo deserialización y log esencial
+    t_query* query;            
+    query = deserializar_query(paquete->buffer->stream);
+
+    return query;   
+}
+
+t_query* deserializar_query(void* stream){
+    t_query* query = malloc(sizeof(t_query));
+    int offset = 0;
+    memcpy(&query->id_query,stream+offset,sizeof(int));
+
+   offset+=sizeof(int);
+   memcpy(&query->pc_query,stream+offset,sizeof(int));
+   offset+=sizeof(int);
+
+   int* longitud_path=0;
+   memcpy(longitud_path,stream+offset,sizeof(int));
+
+   offset+=sizeof(int);
+   memcpy(&query->path_query,stream+offset,longitud_path);
+
+   query->path_query[longitud_path] = '\0';
+
+   return query; 
+}
+
+//void gestionar_query
+//Abrir path query (es una ruta de un archivo, abrirlo y leer todas las instrucciones)
+//IR ejecutando 1 por 1 instrucciones

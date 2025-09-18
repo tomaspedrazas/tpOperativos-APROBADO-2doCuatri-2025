@@ -34,5 +34,10 @@ typedef enum {
     
 }op_code;
 
+typedef struct {
+    int id_query;
+    char* path_query;
+    int pc_query;
+}t_query;
 
 #endif
