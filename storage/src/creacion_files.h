@@ -19,4 +19,10 @@ void crear_metadata(const char* ruta_metadata, const char* estado, const int* bl
 
 void crear_logical_blocks(const char* dir_logical, const int* bloques, int cantidad_bloques);
 
+void crear_archivo(char* ruta,int tamanio_bloque);
+
+t_tag* crear_tag_inicial(char* ruta_tag,int tamanio_bloque);
+
+void asociar_primer_bloque_fisico();
+
 #endif

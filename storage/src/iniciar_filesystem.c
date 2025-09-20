@@ -63,6 +63,8 @@ void iniciar_filesystem(){
 
         armar_directorio_files();
 
+        // crear_initial_file();
+
         free(ruta_archivo_bitmap);
 
         free(ruta_archivo_hash_index);
