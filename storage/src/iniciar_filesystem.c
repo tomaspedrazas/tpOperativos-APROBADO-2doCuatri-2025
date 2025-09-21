@@ -7,6 +7,7 @@ char* ruta_archivo_hash_index;
 FILE* archivo_hash_index;
 char* ruta_archivo_bloques_fisicos;
 char* ruta_archivo_files;
+char* ruta_archivo_inicial;
 
 void iniciar_filesystem(){
 
@@ -63,7 +64,11 @@ void iniciar_filesystem(){
 
         armar_directorio_files();
 
-        // crear_initial_file();
+        ruta_archivo_inicial = string_duplicate(ruta_archivo_files);
+
+        string_append(&ruta_archivo_inicial,"/initial_file");
+
+        crear_archivo_inicial(ruta_archivo_inicial,block_size);
 
         free(ruta_archivo_bitmap);
 
@@ -109,7 +114,7 @@ void armar_archivo_bitmap_nuevo(){
 
     // 5️ Inicializar todos los bits en 0 (bloques ocupados/libres)
     for (int i = 0; i < cantidad_bloques; i++) {
-        bitarray_clean_bit(bitmap, i); // 1 → libre
+        bitarray_clean_bit(bitmap, i); // 0 → libre
     }
 
     if (msync(bitmap_mem, tamanio_bytes, MS_SYNC) == -1) {

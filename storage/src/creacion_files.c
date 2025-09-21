@@ -33,24 +33,26 @@ void crear_logical_blocks(const char* dir_logical, const int* bloques, int canti
     }
 }
 
-void crear_archivo_inicial(char* ruta,int tamanio_bloque){
+void crear_archivo_inicial(char* ruta_archivo_inicial,int tamanio_bloque){
 
 
 t_archivo* archivo_inicial = malloc(sizeof(t_archivo));
 
 // Completar_ruta_archivo
 
-archivo_inicial->nombre = malloc(strlen(ruta) + 1); // +1 para el '\0'
+archivo_inicial->nombre = malloc(strlen(ruta_archivo_inicial) + 1); // +1 para el '\0'
 
-strcpy(archivo_inicial->nombre,ruta);
+strcpy(archivo_inicial->nombre,ruta_archivo_inicial);
 
 printf("La ruta del archivo inicial es: %s \n",archivo_inicial->nombre);
 
-char* ruta_tag;
+char* ruta_tag = string_duplicate(ruta_archivo_inicial);
 
+string_append(&ruta_tag,"/BASE");
 
 t_tag* tag_inicial =  malloc(sizeof(t_tag));
 
+tag_inicial = crear_tag_inicial(ruta_tag,tamanio_bloque);
 
 free(tag_inicial);
 
@@ -71,15 +73,19 @@ tag_archivo_inicial->estado = WORK_IN_PROGRESS; //Agregar estado en el TAG
 
 tag_archivo_inicial->tamanio = tamanio_bloque;
 
-list_add_in_index(tag_archivo_inicial->bloques_fisicos_asociados,0,&(lista_bloques[0])); //Agregar bloque en la posicion 0
+//list_add_in_index(tag_archivo_inicial->bloques_fisicos_asociados,0,&(lista_bloques[0])); //Agregar bloque en la posicion 0
 
 t_bloque_fisico* bloque_fisico_asociado = malloc(sizeof(t_bloque_fisico));
 
-bloque_fisico_asociado = list_get(tag_archivo_inicial->bloques_fisicos_asociados,0);
+bloque_fisico_asociado = list_get(lista_bloques,0);
+
+tag_archivo_inicial->bloques_fisicos_asociados = list_create();
+
+list_add_in_index(tag_archivo_inicial->bloques_fisicos_asociados, 0, bloque_fisico_asociado);
 
 printf("El primer bloque agregado al archivo %s es: %s ",tag_archivo_inicial->nombre_tag,bloque_fisico_asociado->nombre);
 
-free(tag_archivo_inicial);
+
 
 return tag_archivo_inicial;
 

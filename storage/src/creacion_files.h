@@ -14,12 +14,13 @@
 #include <pthread.h>
 #include <sys/mman.h>
 #include <fcntl.h>
+#include <funciones_bitmap.h>
 
 void crear_metadata(const char* ruta_metadata, const char* estado, const int* bloques, int cantidad_bloques, size_t tamanio);
 
 void crear_logical_blocks(const char* dir_logical, const int* bloques, int cantidad_bloques);
 
-void crear_archivo(char* ruta,int tamanio_bloque);
+void crear_archivo_inicial(char* ruta_archivo_inicial,int tamanio_bloque);
 
 t_tag* crear_tag_inicial(char* ruta_tag,int tamanio_bloque);
 

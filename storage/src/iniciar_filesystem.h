@@ -15,6 +15,7 @@
 #include <utils_storage.h>
 #include <sys/mman.h>
 #include <fcntl.h>
+#include <creacion_files.h>
 
 
 void iniciar_filesystem();
