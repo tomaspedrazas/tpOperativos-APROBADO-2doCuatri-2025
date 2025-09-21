@@ -28,13 +28,19 @@ extern char* algoritmo_planificacion;
 extern char* tiempo_aging;
 extern int servidor_master;
 
+extern int contador_querys;
+
 void conexiones_master();
 void* aceptar_conexiones_master(void* arg);
 void* manejar_master();
 void* manejar_worker();
 void registrar_worker(int socket_cliente);
 int recibir_identificador(int socket_cliente);
-char *recibir_path_query(int socket_cliente);
-bool enviar_path_a_worker(char *path_query);
+t_query* recibir_query_del_control(int socket_cliente);
+bool enviar_query_a_worker(t_query* query);
+
+void enviar_a_worker_especifico(int worker_index, t_query* query);
+int encontrar_worker_disponible();
+void procesar_queries_pendientes();
 
 #endif

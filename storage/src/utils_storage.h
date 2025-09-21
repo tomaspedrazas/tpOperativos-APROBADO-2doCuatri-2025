@@ -42,9 +42,12 @@ extern FILE* archivo_hash_index;
 extern int cantidad_bloques;
 extern int cantidad_workers;
 
+extern int id_worker;
+
 void conexiones_storage();
 void* aceptar_conexiones_storage(void* arg);
 void* manejar_worker(void* arg);
 void enviar_tamanio_bloque(int socket_cliente);
+int recibir_identificador(int socket_cliente);
 
 #endif

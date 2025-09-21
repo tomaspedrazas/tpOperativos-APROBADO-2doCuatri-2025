@@ -27,7 +27,7 @@ void *conectar_master()
     conexion_master = conectar_a_servidor(ip_master, puerto_master, "WORKER conectando a MASTER");
 
     enviar_ok(WORKER_MASTER_HANDSHAKE, conexion_master);
-    log_info(logger, "Se conecto el worker con Master, enviando identificador...");
+    log_info(logger, "Se conecto el worker con Master");
 
     return NULL;
 }
@@ -38,20 +38,23 @@ void *conectar_storage()
     conexion_storage = conectar_a_servidor(ip_storage, puerto_storage, "WORKER conectando a STORAGE");
     enviar_ok(WORKER_STORAGE_HANDSHAKE, conexion_storage);
     log_info(logger, "Se conecto el worker con Storage.");
+
+    recibir_ok_storage(conexion_storage);
+    enviar_identificador(numero_a_enviar, conexion_storage);
+    log_info(logger, "Se envio el identificador %d al Storage", numero_a_enviar);
+
     recibir_tamanio_bloque(conexion_storage);
 
     return NULL;
 }
 
-void enviar_identificador_master(uint32_t numero, int socket)
+void enviar_identificador(uint32_t numero, int socket)
 {
 
     t_paquete *paquete = crear_paquete(WORKER_ENVIAR_IDENTIFICADOR);
     agregar_a_paquete(paquete, &numero, sizeof(uint32_t));
     enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
-
-    log_info(logger, "Se envio el identificador %d al Master", numero);
 
     return;
 }
@@ -72,6 +75,22 @@ void recibir_ok_master(int socket)
     return;
 }
 
+void recibir_ok_storage(int socket)
+{ // Ya existe recibir_ok en mensajes.c
+
+    op_code codigo = recibir_codigo_operacion(socket);
+    if (codigo != WORKER_STORAGE_HANDSHAKE)
+    {
+        log_error(logger, "Error al recibir el OK del Storage");
+    }
+    else
+    {
+        log_info(logger, "Se recibio el OK del Storage, codigo recibido: %d", codigo);
+    }
+    recibir_paquete_vacio(socket);
+    return;
+}
+
 void recibir_tamanio_bloque(int socket)
 { // Ya existe recibir_ok en mensajes.c
 
@@ -82,7 +101,11 @@ void recibir_tamanio_bloque(int socket)
     }
     else
     {
-        // TODO: deserializar tamanio del bloque enviado por el storage.
+        size_t buffer_size;
+        recv(socket, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+        recv(socket, &tam_pagina, sizeof(int), MSG_WAITALL);
+        
         log_info(logger, "Se recibio el tamanio del bloque del Storage, tamanio: %d", tam_pagina);
     }
     return;
@@ -92,7 +115,10 @@ void gestionar_master()
 {
 
     recibir_ok_master(conexion_master);
-    enviar_identificador_master(numero_a_enviar, conexion_master);
+    enviar_identificador(numero_a_enviar, conexion_master);
+
+    log_info(logger, "Se envio el identificador %d al Master", numero_a_enviar);
+
     while (1)
     {
         op_code codigo_operacion = recibir_codigo_operacion(conexion_master);
@@ -101,12 +127,14 @@ void gestionar_master()
         switch (codigo_operacion)
         {
         case ENVIAR_PATH_MASTER_WORKER:
-            char *path = recibir_path_query_de_master(conexion_master);
-            if (path != NULL)
-            {
-                log_info(logger, "Se recibio el path del query: %s", path);
-                free(path);
-            }
+            t_query *query_recibida;
+            query_recibida = recibir_query_de_master(conexion_master);
+
+            log_info(logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", query_recibida->id_query, query_recibida->path_query);
+
+            gestionar_query(query_recibida);
+            
+            free(query_recibida);
             break;
         default:
             log_warning(logger, "Se esperaba ENVIAR_PATH_MASTER_WORKER, se recibió op_code: %d", codigo_operacion);
@@ -140,3 +168,97 @@ char *recibir_path_query_de_master(int conexion_master){
     
     return path;
 }
+
+t_query *recibir_query_de_master(int conexion_master){ 
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    
+    if (!paquete) {
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        return NULL;
+    }
+    paquete->codigo_operacion = ENVIAR_PATH_MASTER_WORKER;
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        log_error(logger, "Fallo al reservar memoria para buffer.");
+        free(paquete);
+        return NULL;
+    }
+
+    uint32_t size_tmp = 0;
+    int size_recv = recv(conexion_master, &size_tmp, sizeof(uint32_t), MSG_WAITALL);
+    paquete->buffer->size = size_tmp;
+    if (size_recv <= 0) {
+        log_error(logger, "[Worker] Error al recibir tamaño del buffer");
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    log_info(logger, "[Worker] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    if (!paquete->buffer->stream) {
+        log_error(logger, "[Worker] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    int bytes_stream = recv(conexion_master, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (bytes_stream <= 0) {
+        log_error(logger, "[Worker] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    // Debug modularizado
+    //debug_pcb_buffer(paquete, logger);
+    // Solo deserialización y log esencial
+    t_query* query;            
+    query = deserializar_query(paquete->buffer);
+
+    return query;   
+}
+/*  NOTAS ENVIO DE QUERY:
+el query_control manda bien el path al master
+el master recibe bien el path y envia SOLO el path, llega hasta funcion(enviar_a_worker_especifico)
+el worker no recibe bien del master porq solo se envia cadena, revisar como se manda paquete de muchas cosas.
+*/
+
+
+t_query* deserializar_query(t_buffer* buffer){
+    t_query* query = malloc(sizeof(t_query));
+
+    void* stream = buffer->stream;
+
+    memcpy(&(query->id_query),stream,sizeof(int));
+    stream += sizeof(int);
+    log_info(logger, "(linea 233 funcion des_query)LLego el ID: %d", query->id_query);
+
+    memcpy(&(query->pc_query), stream,sizeof(int));
+    stream += sizeof(int);
+
+    memcpy(&(query->longitud_path),stream, sizeof(int));
+    stream += sizeof(int);
+
+    query->path_query = malloc(query->longitud_path);
+    memcpy(query->path_query, stream, query->longitud_path);
+
+    query->path_query[query->longitud_path] = '\0'; //asegurando que el ulitmo caracter sea el fin
+
+    log_info(logger, "Se recibio el ID de la query: %d", query->id_query);
+    log_info(logger, "Se recibio el PC de la query: %d", query->pc_query);
+    log_info(logger, "Se recibio la longitud del path: %d", query->longitud_path);
+    log_info(logger, "Se recibio el path: %s", query->path_query);
+
+    return query; 
+}
+
+void *gestionar_query(t_query *query){
+    return 0;
+}
+//Abrir path query (es una ruta de un archivo, abrirlo y leer todas las instrucciones)
+//IR ejecutando 1 por 1 instrucciones

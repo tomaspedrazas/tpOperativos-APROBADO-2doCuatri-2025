@@ -12,13 +12,15 @@
 
 extern char* ruta_archivo_config;
 extern char* ip_master;
+extern char *prioridad_cadena;
+extern uint32_t prioridad;
 extern char* puerto_master;
 extern char* log_level;
 extern int socket_master;
 
 void leer_config(t_config *config);
 
-
 void conexiones_query_control();
+void enviar_query_a_master(char *path, uint32_t prioridad, int socket);
 
 #endif

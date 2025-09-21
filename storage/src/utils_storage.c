@@ -26,7 +26,13 @@ void* aceptar_conexiones_storage(void* arg){
         switch (cod_operacion) {
             case WORKER_STORAGE_HANDSHAKE:
             aumentar_contador_worker(&cantidad_workers);
-            log_info(logger,"##Se conecta el Worker %s - Cantidad de Workers: %d","Colocar Worker ID",cantidad_workers);
+            recibir_paquete_vacio(socket_cliente);
+            
+            enviar_ok(WORKER_STORAGE_HANDSHAKE, socket_cliente);
+            id_worker = recibir_identificador(socket_cliente);
+
+             log_info(logger,"##Se conecta el Worker %s - Cantidad de Workers: %d","Colocar Worker ID",cantidad_workers);
+
             enviar_tamanio_bloque(socket_cliente);
 
             int* socket_puntero = malloc(sizeof(int));
@@ -48,6 +54,27 @@ void* aceptar_conexiones_storage(void* arg){
 
 }
 
+int recibir_identificador(int socket_cliente)
+{
+    uint32_t identificador;
+    op_code cod_op = recibir_codigo_operacion(socket_cliente);
+    if (cod_op != WORKER_ENVIAR_IDENTIFICADOR)
+    {
+        log_warning(logger, "No se recibió WORKER_ENVIAR_IDENTIFICADOR, se recibió op_code %d", cod_op);
+        close(socket_cliente);
+        return -1;
+    }
+
+    // Recibir el tamaño del buffer
+    size_t buffer_size;
+    recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+    // Recibir el identificador
+    recv(socket_cliente, &identificador, sizeof(uint32_t), MSG_WAITALL);
+    log_info(logger, "Se recibió el identificador %d del Worker", identificador);
+    return identificador;
+}
+
 void enviar_tamanio_bloque(int socket_cliente){
 
 t_paquete* paquete_con_tamaño_bloque = crear_paquete(TAMANIO_BLOQUE);
@@ -61,7 +88,7 @@ t_paquete* paquete_con_tamaño_bloque = crear_paquete(TAMANIO_BLOQUE);
 
     enviar_paquete(paquete_con_tamaño_bloque,socket_cliente);
 
-    log_info(logger, "Se envia paquete con tamanio del bloque a Worker.");
+    log_info(logger, "Se envia paquete con tamanio del bloque a Worker. El tamanio enviado es: %d", block_size);
 
 }
 
