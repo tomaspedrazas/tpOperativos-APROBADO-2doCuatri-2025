@@ -27,9 +27,12 @@ extern char* block_size_cadena;
 extern int block_size;
 extern t_config* archivo_superbloc;
 
+extern int id_worker;
+
 void conexiones_storage();
 void* aceptar_conexiones_storage(void* arg);
 void* manejar_worker();
 void enviar_tamanio_bloque(int socket_cliente);
+int recibir_identificador(int socket_cliente);
 
 #endif

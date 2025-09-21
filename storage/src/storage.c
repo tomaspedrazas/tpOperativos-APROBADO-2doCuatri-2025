@@ -17,6 +17,8 @@ int fs_size;
 int block_size;
 t_config* archivo_superbloc;
 
+int id_worker;
+
 int main(int argc, char* argv[]) {
     saludar("storage");
     

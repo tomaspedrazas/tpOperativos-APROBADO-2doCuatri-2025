@@ -38,20 +38,23 @@ void *conectar_storage()
     conexion_storage = conectar_a_servidor(ip_storage, puerto_storage, "WORKER conectando a STORAGE");
     enviar_ok(WORKER_STORAGE_HANDSHAKE, conexion_storage);
     log_info(logger, "Se conecto el worker con Storage.");
+
+    recibir_ok_storage(conexion_storage);
+    enviar_identificador(numero_a_enviar, conexion_storage);
+    log_info(logger, "Se envio el identificador %d al Storage", numero_a_enviar);
+
     recibir_tamanio_bloque(conexion_storage);
 
     return NULL;
 }
 
-void enviar_identificador_master(uint32_t numero, int socket)
+void enviar_identificador(uint32_t numero, int socket)
 {
 
     t_paquete *paquete = crear_paquete(WORKER_ENVIAR_IDENTIFICADOR);
     agregar_a_paquete(paquete, &numero, sizeof(uint32_t));
     enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
-
-    log_info(logger, "Se envio el identificador %d al Master", numero);
 
     return;
 }
@@ -67,6 +70,22 @@ void recibir_ok_master(int socket)
     else
     {
         log_info(logger, "Se recibio el OK del Master, codigo recibido: %d", codigo);
+    }
+    recibir_paquete_vacio(socket);
+    return;
+}
+
+void recibir_ok_storage(int socket)
+{ // Ya existe recibir_ok en mensajes.c
+
+    op_code codigo = recibir_codigo_operacion(socket);
+    if (codigo != WORKER_STORAGE_HANDSHAKE)
+    {
+        log_error(logger, "Error al recibir el OK del Storage");
+    }
+    else
+    {
+        log_info(logger, "Se recibio el OK del Storage, codigo recibido: %d", codigo);
     }
     recibir_paquete_vacio(socket);
     return;
@@ -96,7 +115,10 @@ void gestionar_master()
 {
 
     recibir_ok_master(conexion_master);
-    enviar_identificador_master(numero_a_enviar, conexion_master);
+    enviar_identificador(numero_a_enviar, conexion_master);
+
+    log_info(logger, "Se envio el identificador %d al Master", numero_a_enviar);
+
     while (1)
     {
         op_code codigo_operacion = recibir_codigo_operacion(conexion_master);
@@ -107,6 +129,8 @@ void gestionar_master()
         case ENVIAR_PATH_MASTER_WORKER:
             t_query *query_recibida;
             query_recibida = recibir_query_de_master(conexion_master);
+
+            log_info(logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", query_recibida->id_query, query_recibida->path_query);
 
             gestionar_query(query_recibida);
             

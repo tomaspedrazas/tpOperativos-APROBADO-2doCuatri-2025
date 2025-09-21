@@ -25,6 +25,11 @@ void* aceptar_conexiones_storage(void* arg){
         switch (cod_operacion) {
             case WORKER_STORAGE_HANDSHAKE:
             log_info(logger, "Se conectó un Worker");
+            recibir_paquete_vacio(socket_cliente);
+            
+            enviar_ok(WORKER_STORAGE_HANDSHAKE, socket_cliente);
+            id_worker = recibir_identificador(socket_cliente);
+
             enviar_tamanio_bloque(socket_cliente);
             pthread_t hilo_gestion_worker;
             pthread_create(&hilo_gestion_worker, NULL, manejar_worker, 0);
@@ -39,6 +44,27 @@ void* aceptar_conexiones_storage(void* arg){
 
     }
 
+}
+
+int recibir_identificador(int socket_cliente)
+{
+    uint32_t identificador;
+    op_code cod_op = recibir_codigo_operacion(socket_cliente);
+    if (cod_op != WORKER_ENVIAR_IDENTIFICADOR)
+    {
+        log_warning(logger, "No se recibió WORKER_ENVIAR_IDENTIFICADOR, se recibió op_code %d", cod_op);
+        close(socket_cliente);
+        return -1;
+    }
+
+    // Recibir el tamaño del buffer
+    size_t buffer_size;
+    recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+    // Recibir el identificador
+    recv(socket_cliente, &identificador, sizeof(uint32_t), MSG_WAITALL);
+    log_info(logger, "Se recibió el identificador %d del Worker", identificador);
+    return identificador;
 }
 
 void enviar_tamanio_bloque(int socket_cliente){
