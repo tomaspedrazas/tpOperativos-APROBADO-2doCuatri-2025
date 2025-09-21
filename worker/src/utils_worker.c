@@ -222,6 +222,12 @@ t_query *recibir_query_de_master(int conexion_master){
 
     return query;   
 }
+/*  NOTAS ENVIO DE QUERY:
+el query_control manda bien el path al master
+el master recibe bien el path y envia SOLO el path, llega hasta funcion(enviar_a_worker_especifico)
+el worker no recibe bien del master porq solo se envia cadena, revisar como se manda paquete de muchas cosas.
+*/
+
 
 t_query* deserializar_query(t_buffer* buffer){
     t_query* query = malloc(sizeof(t_query));
@@ -229,20 +235,26 @@ t_query* deserializar_query(t_buffer* buffer){
     void* stream = buffer->stream;
 
     memcpy(&(query->id_query),stream,sizeof(int));
-   stream += sizeof(int);
+    stream += sizeof(int);
+    log_info(logger, "(linea 233 funcion des_query)LLego el ID: %d", query->id_query);
 
-   memcpy(&(query->pc_query), stream,sizeof(int));
-   stream += sizeof(int);
+    memcpy(&(query->pc_query), stream,sizeof(int));
+    stream += sizeof(int);
 
-   memcpy(&(query->longitud_path),stream, sizeof(int));
-   stream += sizeof(int);
+    memcpy(&(query->longitud_path),stream, sizeof(int));
+    stream += sizeof(int);
 
-   query->path_query = malloc(query->longitud_path);
-   memcpy(query->path_query, stream, query->longitud_path);
+    query->path_query = malloc(query->longitud_path);
+    memcpy(query->path_query, stream, query->longitud_path);
 
-   query->path_query[query->longitud_path] = '\0'; //asegurando que el ulitmo caracter sea el fin
+    query->path_query[query->longitud_path] = '\0'; //asegurando que el ulitmo caracter sea el fin
 
-   return query; 
+    log_info(logger, "Se recibio el ID de la query: %d", query->id_query);
+    log_info(logger, "Se recibio el PC de la query: %d", query->pc_query);
+    log_info(logger, "Se recibio la longitud del path: %d", query->longitud_path);
+    log_info(logger, "Se recibio el path: %s", query->path_query);
+
+    return query; 
 }
 
 void *gestionar_query(t_query *query){

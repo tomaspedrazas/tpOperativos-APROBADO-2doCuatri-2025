@@ -17,6 +17,8 @@ int cantidad_workers = 0;
 cola_queries_t cola_queries = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
 sem_t semaforo_queries; // Semáforo para bloquear cuando no hay queries
 
+int contador_querys = 0;
+
 void conexiones_master()
 {
     // Inicializar el semáforo (comienza en 0 - bloqueado)
@@ -82,10 +84,17 @@ void *manejar_master(void *arg)
     {
     case ENVIAR_PATH_QUERY_MASTER:
         log_info(logger, "Query control está enviando el path de un query");
-        char *path_query = recibir_path_query(socket_cliente);
-        if (path_query != NULL)
+        t_query *query;
+        query = recibir_query_del_control(socket_cliente);
+
+        log_info(logger, "El ID de la query es: %d", query->id_query);
+        log_info(logger, "El PC de la query: %d", query->pc_query);
+        log_info(logger, "La longitud del path: %d", query->longitud_path);
+        log_info(logger, "El path: %s", query->path_query);  
+
+        if (query != NULL)
         {
-            enviar_path_a_worker(path_query);
+            enviar_query_a_worker(query);
         }
         break;
 
@@ -149,37 +158,45 @@ int recibir_identificador(int socket_cliente)
     return identificador;
 }
 
-char *recibir_path_query(int socket_cliente)
+t_query *recibir_query_del_control(int socket_cliente)
 {
+    t_query *query_recibida = malloc(sizeof(t_query));
+
     // Recibir el tamaño del buffer
     size_t buffer_size;
     recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
 
     // Recibir el path
-    char *path = malloc(buffer_size);
-    recv(socket_cliente, path, buffer_size, MSG_WAITALL);
+    //char *path = malloc(buffer_size);
+    query_recibida->path_query = malloc(buffer_size);
+    recv(socket_cliente, query_recibida->path_query, buffer_size, MSG_WAITALL);
 
-    if (path == NULL)
+    if (query_recibida->path_query == NULL)
     {
         log_error(logger, "Error al recibir el path del query");
-        return;
-    }
-    if (path != NULL)
-    {
-        log_info(logger, "Se recibió el path del query: %s", path);
-        return path;
+        return 0;
+    }else{
+        log_info(logger, "Se recibió el path del query: %s", query_recibida->path_query);
+        
+        //TODO
+        query_recibida->id_query = contador_querys + 1;
+        contador_querys++;
+        
+        query_recibida->pc_query = 0;
+        query_recibida->longitud_path = strlen(query_recibida->path_query);
+
+        return query_recibida;
     }
 }
 
-bool enviar_path_a_worker(char *path)
+bool enviar_query_a_worker(t_query* query)
 {
-    log_info(logger, "Intentando enviar el path del query a un Worker: %s", path);
+    log_info(logger, "Intentando enviar query a un Worker.");
 
     int worker_index = encontrar_worker_disponible();
     if (worker_index != -1)
     {
-        enviar_a_worker_especifico(worker_index, path);
-        free(path);
+        enviar_a_worker_especifico(worker_index, query);
         return true;
     }
 
@@ -261,13 +278,14 @@ int encontrar_worker_disponible()
     return -1; // No hay workers disponibles
 }
 
-void enviar_a_worker_especifico(int worker_index, char *path) {
+void enviar_a_worker_especifico(int worker_index, t_query *query) {
+    //TODO, mandar query completa en vez de solo cadena
     t_paquete *paquete = crear_paquete(ENVIAR_PATH_MASTER_WORKER);
-    size_t tamanio_path = strlen(path) + 1;
-    agregar_a_paquete(paquete, path, tamanio_path);
+    size_t tamanio_path = query->longitud_path;
+    agregar_a_paquete(paquete, query->path_query, tamanio_path);
     enviar_paquete(paquete, array_workers[worker_index].socket);
     eliminar_paquete(paquete);
     
     log_info(logger, "Se envió el path del query al Worker %d: %s", 
-             array_workers[worker_index].identificador, path);
+             array_workers[worker_index].identificador, query->path_query);
 }

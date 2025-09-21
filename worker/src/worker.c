@@ -32,8 +32,8 @@ int main(int argc, char* argv[]) {
     }
 
     //Log de los parametros recibidos
-    log_info(logger, "Se recibe como primer parametro %s", ruta_archivo_config);
-    log_info(logger, "Se recibe como segundo parametro %s", identificador);
+    log_info(logger, "Se recibe como primer parametro, el path: %s", ruta_archivo_config);
+    log_info(logger, "Se recibe como segundo parametro, el identificador: %s", identificador);
 
     // Loggeamos el valor de config
     log_info(logger, "Se obtiene desde el archivo config el valor de la IP_MASTER: %s y el valor del PUERTO_MASTER: %s", ip_master, puerto_master);
