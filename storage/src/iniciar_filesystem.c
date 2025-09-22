@@ -8,6 +8,7 @@ FILE* archivo_hash_index;
 char* ruta_archivo_bloques_fisicos;
 char* ruta_archivo_files;
 char* ruta_archivo_inicial;
+char* ruta_primer_bloque;
 
 void iniciar_filesystem(){
 
@@ -68,7 +69,11 @@ void iniciar_filesystem(){
 
         string_append(&ruta_archivo_inicial,"/initial_file");
 
-        crear_archivo_inicial(ruta_archivo_inicial,block_size);
+        ruta_primer_bloque = string_duplicate(ruta_archivo_bloques_fisicos);
+
+        string_append(&ruta_primer_bloque,"/block0000.dat");
+
+        crear_archivo_inicial(ruta_archivo_inicial,block_size,cantidad_bloques,ruta_archivo_bitmap,ruta_primer_bloque);
 
         free(ruta_archivo_bitmap);
 

@@ -31,7 +31,7 @@ void* aceptar_conexiones_storage(void* arg){
             enviar_ok(WORKER_STORAGE_HANDSHAKE, socket_cliente);
             id_worker = recibir_identificador(socket_cliente);
 
-             log_info(logger,"##Se conecta el Worker %s - Cantidad de Workers: %d","Colocar Worker ID",cantidad_workers);
+             log_info(logger,"##Se conecta el Worker %d - Cantidad de Workers: %d",id_worker,cantidad_workers);
 
             enviar_tamanio_bloque(socket_cliente);
 
@@ -107,8 +107,8 @@ void* manejar_worker(void *arg){
         if(cod_operacion == 0) { // Suponemos 0 = desconexión
 
             decrementar_contador_worker(&cantidad_workers);
-            usleep(1000);
-            log_info(logger,"#Se desconecta el Worker %s - Cantidad de Workers: %d","Colocar Worker ID",cantidad_workers);
+            // usleep(1000);
+            log_info(logger,"#Se desconecta el Worker %d - Cantidad de Workers: %d",id_worker,cantidad_workers);
             break;
         }
 

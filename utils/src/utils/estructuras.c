@@ -22,3 +22,11 @@ void crear_lista_bloques(int cantidad_bloques_a_agregar) {
         list_add(lista_bloques, bloque_a_agregar);
     }
 }
+
+const char* estado_tag_to_string(t_estado_tag estado) {
+    switch (estado) {
+        case WORK_IN_PROGRESS: return "WORK_IN_PROGRESS";
+        case COMMITED:       return "COMMITED";
+        default:               return "DESCONOCIDO";
+    }
+}

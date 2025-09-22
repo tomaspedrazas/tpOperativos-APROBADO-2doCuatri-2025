@@ -15,15 +15,26 @@
 #include <sys/mman.h>
 #include <fcntl.h>
 #include <funciones_bitmap.h>
+#include <unistd.h>
 
 void crear_metadata(const char* ruta_metadata, const char* estado, const int* bloques, int cantidad_bloques, size_t tamanio);
 
 void crear_logical_blocks(const char* dir_logical, const int* bloques, int cantidad_bloques);
 
-void crear_archivo_inicial(char* ruta_archivo_inicial,int tamanio_bloque);
+void crear_archivo_inicial(char* ruta_archivo_inicial,int tamanio_bloque,int cantidad_bloques,char* ruta_del_bitmap,char* ruta_del_primer_bloque);
 
 t_tag* crear_tag_inicial(char* ruta_tag,int tamanio_bloque);
 
 void asociar_primer_bloque_fisico();
+
+void crear_archivo_inicial_en_directorio_files(t_archivo* archivo_inicial,t_tag* tag_inicial,int cantidad_bloques,char* ruta_del_bitmap,char* ruta_del_primer_bloque,int tamanio_bloque);
+
+void generar_metadata_config(const char* directorio, t_tag* tag);
+
+void marcar_bloque_ocupado_en_bitmap(const char* ruta_bitmap, int bloque_num,int cantidad_bloques);
+
+void llenar_bloque_inicial_con_ceros(const char* ruta_bloque, int tamanio_bloque);
+
+void crear_hard_link(const char* ruta_origen, const char* ruta_destino);
 
 #endif

@@ -33,7 +33,7 @@ void crear_logical_blocks(const char* dir_logical, const int* bloques, int canti
     }
 }
 
-void crear_archivo_inicial(char* ruta_archivo_inicial,int tamanio_bloque){
+void crear_archivo_inicial(char* ruta_archivo_inicial,int tamanio_bloque,int cantidad_bloques,char* ruta_del_bitmap,char* ruta_del_primer_bloque){
 
 
 t_archivo* archivo_inicial = malloc(sizeof(t_archivo));
@@ -54,6 +54,13 @@ t_tag* tag_inicial =  malloc(sizeof(t_tag));
 
 tag_inicial = crear_tag_inicial(ruta_tag,tamanio_bloque);
 
+archivo_inicial->tags_archivo = list_create();
+
+list_add(archivo_inicial->tags_archivo,tag_inicial);
+
+
+crear_archivo_inicial_en_directorio_files(archivo_inicial,tag_inicial,cantidad_bloques,ruta_del_bitmap,ruta_del_primer_bloque,tamanio_bloque);
+
 free(tag_inicial);
 
 free(archivo_inicial);
@@ -69,7 +76,7 @@ tag_archivo_inicial->nombre_tag = malloc(strlen(ruta_tag) + 1); // +1 para el '\
 
 strcpy(tag_archivo_inicial->nombre_tag,ruta_tag); //Completar nombre tag en estructura tag
 
-tag_archivo_inicial->estado = WORK_IN_PROGRESS; //Agregar estado en el TAG 
+tag_archivo_inicial->estado = COMMITED; //Agregar estado en el TAG 
 
 tag_archivo_inicial->tamanio = tamanio_bloque;
 
@@ -85,8 +92,180 @@ list_add_in_index(tag_archivo_inicial->bloques_fisicos_asociados, 0, bloque_fisi
 
 printf("El primer bloque agregado al archivo %s es: %s ",tag_archivo_inicial->nombre_tag,bloque_fisico_asociado->nombre);
 
-
+tag_archivo_inicial->cantidad_bloques = 1;
 
 return tag_archivo_inicial;
 
+}
+
+
+void crear_archivo_inicial_en_directorio_files(t_archivo* archivo_inicial,t_tag* tag_inicial,int cantidad_bloques,char* ruta_del_bitmap,char* ruta_del_primer_bloque,int tamanio_bloque){
+
+    //Crea el Directorio del Initial File
+
+    if (mkdir(archivo_inicial->nombre, 0755) == -1) {
+        perror("No se pudo crear el directorio de bloques fisicos");
+        exit(EXIT_FAILURE);
+    }
+
+    printf("Se genero el archivo %s en el filesystem \n",archivo_inicial->nombre);
+
+    //Crea el directorio del Tag
+
+
+    if(mkdir(tag_inicial->nombre_tag, 0755) == -1) {
+        perror("No se pudo crear el directorio de bloques fisicos");
+        exit(EXIT_FAILURE);
+
+        printf("Se creo el tag %s en el archivo %s \n",tag_inicial->nombre_tag,archivo_inicial->nombre);
+
+    }
+
+    //Generar metadata.config
+
+    generar_metadata_config(tag_inicial->nombre_tag,tag_inicial);
+
+    //Actualizar bitmap con la ocupacion del bloque 0
+
+    marcar_bloque_ocupado_en_bitmap(ruta_del_bitmap,0,cantidad_bloques);
+
+
+    //Escribir sobre el bloque 0
+
+    llenar_bloque_inicial_con_ceros(ruta_del_primer_bloque,tamanio_bloque);
+
+    // Crear hard link sobre bloque llenado
+
+    char* ruta_tag_base_logical_blocks = string_duplicate(tag_inicial->nombre_tag);
+
+    string_append(&ruta_tag_base_logical_blocks ,"/logical_blocks");
+
+    if(mkdir(ruta_tag_base_logical_blocks, 0755) == -1) {
+        perror("No se pudo crear el directorio de bloques fisicos");
+        exit(EXIT_FAILURE);
+
+        printf("Se creo el tag %s en el archivo %s \n",tag_inicial->nombre_tag,archivo_inicial->nombre);
+
+    }
+
+    char* ruta_destino_archivo = string_duplicate(ruta_tag_base_logical_blocks);
+
+    string_append(&ruta_destino_archivo,"/00000.dat");
+
+    crear_hard_link(ruta_del_primer_bloque,ruta_destino_archivo);
+
+}   
+
+
+void generar_metadata_config(const char* directorio, t_tag* tag) {
+    if (!directorio || !tag) return;
+
+    // Armamos la ruta completa
+    char ruta[512];
+    snprintf(ruta, sizeof(ruta), "%s/metadata.config", directorio);
+
+    FILE* archivo = fopen(ruta, "w");
+    if (!archivo) {
+        perror("Error al crear metadata.config");
+        return;
+    }
+
+    // Escribimos TAMAÑO
+    fprintf(archivo, "TAMAÑO=%zu\n", tag->tamanio);
+
+    // Escribimos BLOCKS en formato [x,y,z]
+    fprintf(archivo, "BLOCKS=[");
+    for (int i = 0; i < tag->cantidad_bloques; i++) {
+        int* bloque = (int*) list_get(tag->bloques_fisicos_asociados, i);
+        fprintf(archivo, "%d", *bloque);
+        if (i < tag->cantidad_bloques - 1) {
+            fprintf(archivo, ",");
+        }
+    }
+    fprintf(archivo, "]\n");
+
+    // Escribimos ESTADO
+    fprintf(archivo, "ESTADO=%s\n", estado_tag_to_string(tag->estado));
+
+    fclose(archivo);
+}
+
+
+void marcar_bloque_ocupado_en_bitmap(const char* ruta_bitmap, int bloque_num,int cantidad_bloques) {
+    if (bloque_num < 0 || bloque_num >= cantidad_bloques) {
+        fprintf(stderr, "Bloque %d fuera de rango\n", bloque_num);
+        return;
+    }
+
+    int tamanio_bytes = (cantidad_bloques + 7) / 8;
+
+    FILE* archivo = fopen(ruta_bitmap, "rb+");
+    if (!archivo) {
+        perror("Error abriendo archivo bitmap");
+        return;
+    }
+
+    int fd = fileno(archivo);
+
+    void* bitmap_mem = mmap(NULL, tamanio_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (bitmap_mem == MAP_FAILED) {
+        perror("Error en mmap");
+        fclose(archivo);
+        return;
+    }
+
+    t_bitarray* bitmap = bitarray_create_with_mode(bitmap_mem, tamanio_bytes, LSB_FIRST);
+
+    bitarray_set_bit(bitmap, bloque_num);  // 1 = ocupado
+
+    if (msync(bitmap_mem, tamanio_bytes, MS_SYNC) == -1) {
+        perror("Error sincronizando con msync");
+    }
+
+    bitarray_destroy(bitmap);
+    munmap(bitmap_mem, tamanio_bytes);
+    fclose(archivo);
+
+    printf("Bloque %d marcado como OCUPADO (1)\n", bloque_num);
+}
+
+
+void llenar_bloque_inicial_con_ceros(const char* ruta_bloque, int tamanio_bloque) {
+    FILE* archivo = fopen(ruta_bloque, "rb+");  // abrimos en lectura/escritura SIN truncar
+    if (!archivo) {
+        perror("Error abriendo archivo de bloque");
+        exit(EXIT_FAILURE);
+    }
+
+    // Creamos un buffer lleno de '0'
+    char* buffer = malloc(tamanio_bloque);
+    if (!buffer) {
+        perror("Error al reservar memoria");
+        fclose(archivo);
+        exit(EXIT_FAILURE);
+    }
+
+    memset(buffer, '0', tamanio_bloque);  // llenamos con '0'
+
+    fseek(archivo, 0, SEEK_SET);  // nos aseguramos de escribir desde el inicio
+    size_t escritos = fwrite(buffer, 1, tamanio_bloque, archivo);
+    if (escritos != tamanio_bloque) {
+        fprintf(stderr, "Error: no se pudo escribir el bloque completo\n");
+    }
+
+    fflush(archivo);  // forzamos escritura en disco
+    free(buffer);
+    fclose(archivo);
+
+    printf("Bloque '%s' llenado con %d bytes de '0'\n", ruta_bloque, tamanio_bloque);
+}
+
+
+void crear_hard_link(const char* ruta_origen, const char* ruta_destino) {
+    if (link(ruta_origen, ruta_destino) == -1) {
+        fprintf(stderr, "Error creando hard link de '%s' a '%s': %s\n",
+                ruta_origen, ruta_destino, strerror(errno));
+    } else {
+        printf("Hard link creado: %s -> %s\n", ruta_destino, ruta_origen);
+    }
 }

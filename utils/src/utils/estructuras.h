@@ -40,4 +40,6 @@ extern t_list* lista_bloques;
 
 void crear_lista_bloques(int cantidad_bloques_a_agregar);
 
+const char* estado_tag_to_string(t_estado_tag estado);
+
 #endif
