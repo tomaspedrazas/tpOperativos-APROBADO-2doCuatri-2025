@@ -126,7 +126,7 @@ void gestionar_master()
 
         switch (codigo_operacion)
         {
-        case ENVIAR_PATH_MASTER_WORKER:
+        case ENVIAR_QUERY_MASTER_WORKER:
             t_query *query_recibida;
             query_recibida = recibir_query_de_master(conexion_master);
 
@@ -176,7 +176,7 @@ t_query *recibir_query_de_master(int conexion_master){
         log_error(logger, "Fallo al reservar memoria para paquete.");
         return NULL;
     }
-    paquete->codigo_operacion = ENVIAR_PATH_MASTER_WORKER;
+    paquete->codigo_operacion = ENVIAR_QUERY_MASTER_WORKER;
 
     paquete->buffer = malloc(sizeof(t_buffer));
     if (!paquete->buffer) {
@@ -185,8 +185,8 @@ t_query *recibir_query_de_master(int conexion_master){
         return NULL;
     }
 
-    uint32_t size_tmp = 0;
-    int size_recv = recv(conexion_master, &size_tmp, sizeof(uint32_t), MSG_WAITALL);
+    size_t size_tmp = 0;
+    int size_recv = recv(conexion_master, &size_tmp, sizeof(size_t), MSG_WAITALL);
     paquete->buffer->size = size_tmp;
     if (size_recv <= 0) {
         log_error(logger, "[Worker] Error al recibir tamaño del buffer");

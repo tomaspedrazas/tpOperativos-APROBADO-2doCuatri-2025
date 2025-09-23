@@ -12,7 +12,7 @@
 #include <semaphore.h>
 
 typedef struct {
-    char** queries_pendientes;
+    t_query** queries_pendientes;
     int count;
     int capacity;
     pthread_mutex_t mutex;

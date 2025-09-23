@@ -201,7 +201,7 @@ bool enviar_query_a_worker(t_query* query)
     }
 
     // No hay workers disponibles, agregar a cola y señalizar el semáforo
-    log_warning(logger, "No hay Workers disponibles, agregando query a cola pendiente: %s", path);
+    log_warning(logger, "No hay Workers disponibles, agregando query a cola pendiente: %d", query->id_query);
     
     pthread_mutex_lock(&cola_queries.mutex);
     
@@ -209,11 +209,11 @@ bool enviar_query_a_worker(t_query* query)
     if (cola_queries.count >= cola_queries.capacity) {
         cola_queries.capacity = (cola_queries.capacity == 0) ? 10 : cola_queries.capacity * 2;
         cola_queries.queries_pendientes = realloc(cola_queries.queries_pendientes, 
-                                                 cola_queries.capacity * sizeof(char*));
+                                                 cola_queries.capacity * sizeof(t_query*));
     }
     
-    // Agregar la query a la cola (NO hacer free del path)
-    cola_queries.queries_pendientes[cola_queries.count] = path;
+    // Agregar la query a la cola de queries pendientes
+    cola_queries.queries_pendientes[cola_queries.count] = query;
     cola_queries.count++;
     
     pthread_mutex_unlock(&cola_queries.mutex);
@@ -236,20 +236,20 @@ void procesar_queries_pendientes() {
     // Procesar queries de forma segura
     int i = 0;
     while (i < cola_queries.count) {
-        char *path = cola_queries.queries_pendientes[i];
+        t_query *query = cola_queries.queries_pendientes[i];
         
         // Buscar worker disponible
         int worker_index = encontrar_worker_disponible();
         if (worker_index != -1) {
             // Enviar sin locks
-            enviar_a_worker_especifico(worker_index, path);
+            enviar_a_worker_especifico(worker_index, query);
             
             // Remover query de la cola
             for (int j = i; j < cola_queries.count - 1; j++) {
                 cola_queries.queries_pendientes[j] = cola_queries.queries_pendientes[j + 1];
             }
             cola_queries.count--;
-            free(path);
+            free(query);
             // No incrementar i porque removimos un elemento
         } else {
             // No hay workers disponibles, salir del loop
@@ -280,12 +280,14 @@ int encontrar_worker_disponible()
 
 void enviar_a_worker_especifico(int worker_index, t_query *query) {
     //TODO, mandar query completa en vez de solo cadena
-    t_paquete *paquete = crear_paquete(ENVIAR_PATH_MASTER_WORKER);
-    size_t tamanio_path = query->longitud_path;
+    t_paquete *paquete = crear_paquete(ENVIAR_QUERY_MASTER_WORKER);
+    int tamanio_path = query->longitud_path;
+    agregar_a_paquete(paquete, &query->id_query, sizeof(int));
+    agregar_a_paquete(paquete, &query->pc_query, sizeof(int));
+    agregar_a_paquete(paquete, &tamanio_path, sizeof(int));
     agregar_a_paquete(paquete, query->path_query, tamanio_path);
     enviar_paquete(paquete, array_workers[worker_index].socket);
     eliminar_paquete(paquete);
-    
-    log_info(logger, "Se envió el path del query al Worker %d: %s", 
-             array_workers[worker_index].identificador, query->path_query);
+
+    log_info(logger, "Se envió el query N°%d al Worker %d", query->id_query, array_workers[worker_index].identificador);
 }

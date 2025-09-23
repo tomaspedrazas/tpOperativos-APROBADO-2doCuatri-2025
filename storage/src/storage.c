@@ -25,7 +25,7 @@ int main(int argc, char* argv[]) {
 
     cantidad_workers = 0;
     
-    config = config_create("/home/utnso/Desktop/tp-2025-2c-los-fundamentalistas-de-C/storage/src/storage.config");
+    config = config_create("../src/storage.config");
 
     if(config == NULL){
         printf("Error con el config\n");
@@ -91,7 +91,7 @@ retardo_acceso_bloque_entero = atoi(retardo_acceso_bloque_cadena);
 
 void obtener_valores_de_archivo_superbloc(){
 
-    archivo_superbloc = config_create("/home/utnso/Desktop/tp-2025-2c-los-fundamentalistas-de-C/storage/superblock.config");
+    archivo_superbloc = config_create("../superblock.config");
 
     if(archivo_superbloc == NULL){
         printf("Error con el archivo de superbloc.config \n");
