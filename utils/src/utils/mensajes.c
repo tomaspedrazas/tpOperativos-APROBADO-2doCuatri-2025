@@ -2,9 +2,15 @@
 
 op_code recibir_codigo_operacion(int socket)
 {
-    op_code codigo_operacion;
-    recv(socket, &codigo_operacion, sizeof(codigo_operacion), MSG_WAITALL);
-    return codigo_operacion;
+    op_code cod_op;
+    int bytes = recv(socket, &cod_op, sizeof(op_code), MSG_WAITALL);
+
+    if (bytes <= 0) {
+        // bytes = 0 → conexión cerrada, bytes = -1 → error
+        return 0; 
+    }
+
+    return cod_op;
 }
 
 void validar_buffer(int socket)

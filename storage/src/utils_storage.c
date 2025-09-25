@@ -102,7 +102,7 @@ void* manejar_worker(void *arg){
     printf("Manejamos la conexion del worker que ingreso \n");
 
     while(1) {
-        int cod_operacion = recibir_codigo_operacion(socket_worker);
+        op_code cod_operacion = recibir_codigo_operacion(socket_worker);
 
         if(cod_operacion == 0) { // Suponemos 0 = desconexión
 

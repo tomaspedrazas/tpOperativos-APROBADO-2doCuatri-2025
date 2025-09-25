@@ -46,16 +46,24 @@ void iniciar_filesystem(){
 
     ruta_archivo_files = string_duplicate(punto_montaje);
 
+    string_append(&ruta_archivo_bitmap,"/bitmap.bin");
+
+    string_append(&ruta_archivo_hash_index,"/blocks_hash_index.config");
+
+    string_append(&ruta_archivo_bloques_fisicos,"/physical_blocks");
+
+    string_append(&ruta_archivo_files,"/files");
+
+    ruta_archivo_inicial = string_duplicate(ruta_archivo_files);
+
+    string_append(&ruta_archivo_inicial,"/initial_file");
+
+    ruta_primer_bloque = string_duplicate(ruta_archivo_bloques_fisicos);
+
+    string_append(&ruta_primer_bloque,"/block0000.dat");
+
 
     if(fresh_start_booleano == true){
-
-        string_append(&ruta_archivo_bitmap,"/bitmap.bin");
-
-        string_append(&ruta_archivo_hash_index,"/blocks_hash_index.config");
-
-        string_append(&ruta_archivo_bloques_fisicos,"/physical_blocks");
-
-        string_append(&ruta_archivo_files,"/files");
 
         armar_archivo_bitmap_nuevo();
 
@@ -64,14 +72,6 @@ void iniciar_filesystem(){
         armar_directorio_bloques_fisico();
 
         armar_directorio_files();
-
-        ruta_archivo_inicial = string_duplicate(ruta_archivo_files);
-
-        string_append(&ruta_archivo_inicial,"/initial_file");
-
-        ruta_primer_bloque = string_duplicate(ruta_archivo_bloques_fisicos);
-
-        string_append(&ruta_primer_bloque,"/block0000.dat");
 
         crear_archivo_inicial(ruta_archivo_inicial,block_size,cantidad_bloques,ruta_archivo_bitmap,ruta_primer_bloque);
 
@@ -95,6 +95,8 @@ void armar_archivo_bitmap_nuevo(){
      int tamanio_bytes = (cantidad_bloques + 7)/8;
 
      archivo_bitmap =  fopen(ruta_archivo_bitmap,"wb+");
+
+     printf("La ruta del archivo bitmap es %s \n", ruta_archivo_bitmap);
 
      if (archivo_bitmap == NULL) {
         perror("Error creando archivo de bitmap");
