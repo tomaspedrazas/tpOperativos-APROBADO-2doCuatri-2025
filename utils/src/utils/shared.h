@@ -41,4 +41,24 @@ typedef struct {
     char* path_query;
 }t_query;
 
+typedef struct{
+    char *tipo;
+    char *valor1;
+    char *valor2;
+    char *valor3;
+}t_instruccion;
+
+typedef enum{
+    CREATE,
+    TRUNCATE,
+    WRITE,
+    READ,
+    TAG,
+    COMMIT,
+    FLUSH,
+    DELETE,
+    END,
+    ERROR_AL_CASTEAR_A_ENUM
+}tipo_instruccion;
+
 #endif

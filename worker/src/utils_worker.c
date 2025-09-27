@@ -258,7 +258,167 @@ t_query* deserializar_query(t_buffer* buffer){
 }
 
 void *gestionar_query(t_query *query){
+    size_t tamanio_path_unido = strlen(query->path_query) + strlen(path_scripts);
+    char *path_archivo = malloc(tamanio_path_unido);
+    strcpy(path_archivo, path_scripts);
+    strcat(path_archivo, "/"); //le agrego el separador
+    strcat(path_archivo, query->path_query);    //Aca se pone al final del directorio el nombre de la query a operar
+    log_info(logger, "La ruta completa del archivo buscado es: %s", path_archivo);
+
+    FILE *archivo = fopen(path_archivo, "r");
+    if(archivo == NULL){
+        log_error(logger, "El archivo buscado no se encuentra en el directorio de Queries.");
+        perror("Error al abrir el archivo.");
+        return 0;
+    }
+
+    char *linea = NULL;
+    size_t len = 0;
+    ssize_t read;
+
+    while ((read = getline(&linea, &len, archivo)) != -1) {
+        // limpiar salto de línea
+        if (linea[read - 1] == '\n') {
+            linea[read - 1] = '\0';
+        }
+        log_info(logger, "Se leyo la linea: %s", linea);
+
+        procesar_instruccion(query, linea);
+    }
+
+    free(path_archivo);
     return 0;
 }
-//Abrir path query (es una ruta de un archivo, abrirlo y leer todas las instrucciones)
-//IR ejecutando 1 por 1 instrucciones
+
+void procesar_instruccion(t_query *query, char *linea){
+    //estructurar la linea en una t_instruccion
+    t_instruccion* instruccion = generar_instruccion(linea);
+
+    log_info(logger, "## Query %d: FETCH - Program Counter: %d - %s", query->id_query, query->pc_query, instruccion->tipo);
+
+    //Desde aca
+    tipo_instruccion tipoInstruccion = convert_a_enum_tipo_instruccion(instruccion->tipo);
+    switch (tipoInstruccion){
+    case CREATE:
+        char *parametro = strdup(instruccion->valor1);
+
+        char *archivo_a_crear = strtok(parametro, ":");
+        char *tag = strtok(NULL, ":");
+
+        log_info(logger, "Se recibio la instruccion: CREATE, el archivo: %s, y tag: %s", archivo_a_crear, tag);
+
+        //TODO, lo q va a hacer realmente
+
+        break;
+    
+    default:
+        break;
+    }
+
+    //HAsta aca va a ser una neuva funcion q sea executa donde ejecute una a una.
+}
+
+t_instruccion* generar_instruccion(char* linea){
+    t_instruccion *instruccion = malloc(sizeof(t_instruccion));
+    if (!instruccion) {
+        log_error(logger, "Error al reservar memoria para instruccion");
+        free(linea);
+        return 0;
+    }
+
+    instruccion->tipo = NULL;
+    instruccion->valor1 = NULL;
+    instruccion->valor2 = NULL;
+    instruccion->valor3 = NULL;
+
+    char** partes = descomponer_cadena_instruccion(linea, " ");
+    if (partes == NULL) {
+        free(instruccion);
+        free(linea);
+        return NULL;
+    }
+
+    // Asigno las partes al struct de instrucción
+    // Lo hago anidado porque cuando una posición es NULL se sabe que es la última, y seguir provocaría un error
+    if (partes[0] != NULL) {
+        instruccion->tipo = partes[0];
+        if (partes[1] != NULL) {
+            instruccion->valor1 = partes[1];
+            if (partes[2] != NULL) {
+                instruccion->valor2 = partes[2];
+                if(partes[3] != NULL){
+                    instruccion->valor3 = partes[3];
+                }
+            }
+        }
+    }
+
+    log_info(logger, "[CPU] Instrucción deserializada: Tipo: %s, Valor1: %s, Valor2: %s, Valor3: %s", 
+             instruccion->tipo ? instruccion->tipo : "NULL", 
+             instruccion->valor1 ? instruccion->valor1 : "NULL", 
+             instruccion->valor2 ? instruccion->valor2 : "NULL",
+             instruccion->valor3 ? instruccion->valor3 : "NULL");
+
+    free(partes);
+    free(linea);
+
+    log_info(logger, "Instrucción deserializada correctamente");
+
+    return instruccion;
+}
+
+tipo_instruccion convert_a_enum_tipo_instruccion(char *cadena_tipo){
+
+    if (strcmp(cadena_tipo, "CREATE") == 0) return CREATE;
+    if (strcmp(cadena_tipo, "TRUNCATE") == 0) return TRUNCATE;
+    if (strcmp(cadena_tipo, "WRITE") == 0) return WRITE;
+    if (strcmp(cadena_tipo, "READ") == 0) return READ;
+    if (strcmp(cadena_tipo, "TAG") == 0) return TAG;
+    if (strcmp(cadena_tipo, "COMMIT") == 0) return COMMIT;
+    if (strcmp(cadena_tipo, "FLUSH") == 0) return FLUSH;
+    if (strcmp(cadena_tipo, "DELETE") == 0) return DELETE;
+    if (strcmp(cadena_tipo, "END") == 0) return END;
+
+    log_error(logger, "Instruccion no reconocida a la hora de convertir a enum.");
+
+    return ERROR_AL_CASTEAR_A_ENUM;
+}
+
+char** descomponer_cadena_instruccion(char *cadena, char *delimitador) {
+    // Crear una copia de la cadena para no modificar la original
+    char *copia_cadena = strdup(cadena);
+
+    // Hago una segunda copia para recorrerla y contar los tokens
+    char *temp = strdup(cadena);
+    int cantidad_tokens = 0;
+    char *token_temp = strtok(temp, delimitador);
+    while (token_temp != NULL) {
+        cantidad_tokens++;
+        token_temp = strtok(NULL, delimitador);
+    }
+    free(temp);
+
+    // Si no hay tokens, retornar NULL
+    if (cantidad_tokens == 0) {
+        free(copia_cadena);
+        return NULL;
+    }
+
+    // Reservar memoria para el array de strings
+    char **instruccion_array = malloc((cantidad_tokens + 1) * sizeof(char*));
+
+    // Segunda pasada para obtener los tokens y duplicarlos
+    int i = 0;
+    char *token = strtok(copia_cadena, delimitador);
+    while (token != NULL) {
+        instruccion_array[i] = strdup(token);
+        i++;
+        token = strtok(NULL, delimitador);
+    }
+    // Termino con NULL para no tener errores al momento de recorrer el array
+    instruccion_array[i] = NULL;
+    free(copia_cadena);
+
+    log_info(logger, "[CPU] Cadena de instrucción descompuesta en %d partes", cantidad_tokens);
+    return instruccion_array;
+}
