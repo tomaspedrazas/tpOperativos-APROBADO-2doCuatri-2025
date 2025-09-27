@@ -38,8 +38,27 @@ typedef struct {
 
 extern t_list* lista_bloques;
 
+typedef struct {
+    int id;     // identificador del worker
+    int socket; // socket asociado
+} t_worker;
+
+
+extern t_list* workers_head;
+extern pthread_mutex_t mutex_workers;
+
+
+
+
 void crear_lista_bloques(int cantidad_bloques_a_agregar);
 
+void inicializar_lista_workers();
+void agregar_worker_a_lista(t_worker* w);
+t_worker* eliminar_worker_de_lista(int socket);
+t_worker* buscar_worker_por_socket(int socket);
+
 const char* estado_tag_to_string(t_estado_tag estado);
+
+
 
 #endif

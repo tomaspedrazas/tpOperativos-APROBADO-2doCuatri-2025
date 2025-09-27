@@ -23,32 +23,47 @@ void* aceptar_conexiones_storage(void* arg){
         int socket_cliente = esperar_cliente(servidor_storage,"cliente");
             
         cod_operacion = recibir_codigo_operacion(socket_cliente);
+        
         switch (cod_operacion) {
-            case WORKER_STORAGE_HANDSHAKE:
-            aumentar_contador_worker(&cantidad_workers);
-            recibir_paquete_vacio(socket_cliente);
-            
-            enviar_ok(WORKER_STORAGE_HANDSHAKE, socket_cliente);
-            id_worker = recibir_identificador(socket_cliente);
+    case WORKER_STORAGE_HANDSHAKE: {
+        recibir_paquete_vacio(socket_cliente);
+        enviar_ok(WORKER_STORAGE_HANDSHAKE, socket_cliente);
 
-             log_info(logger,"##Se conecta el Worker %d - Cantidad de Workers: %d",id_worker,cantidad_workers);
-
-            enviar_tamanio_bloque(socket_cliente);
-
-            int* socket_puntero = malloc(sizeof(int));
-
-            *socket_puntero = socket_cliente;
-
-            pthread_t hilo_gestion_worker;
-            pthread_create(&hilo_gestion_worker, NULL, manejar_worker, socket_puntero);
-            pthread_detach(hilo_gestion_worker);
+        int id = recibir_identificador(socket_cliente);
+        if (id < 0) {
+            log_warning(logger, "Handshake incompleto: no se recibió identificador. Cierro socket %d", socket_cliente);
+            cerrar_socket(socket_cliente);
             break;
+        }
 
-            default:
-            log_error(logger, "Tipo de cliente desconocido");
-            break;
-            
-        }  
+        // crear struct worker y agregar a la lista
+        t_worker* w = malloc(sizeof(t_worker));
+        if (!w) { 
+            log_error(logger, "malloc falló para t_worker"); 
+            cerrar_socket(socket_cliente); 
+            break; 
+        }
+
+        w->id = id;
+        w->socket = socket_cliente;
+
+        agregar_worker_a_lista(w);
+        aumentar_contador_worker(&cantidad_workers);
+
+        log_info(logger,"##Se conecta el Worker %d - Cantidad de Workers: %d", w->id, cantidad_workers);
+
+        enviar_tamanio_bloque(socket_cliente);
+
+        pthread_t hilo_gestion_worker;
+        pthread_create(&hilo_gestion_worker, NULL, manejar_worker, w);
+        pthread_detach(hilo_gestion_worker);
+        break;
+    }
+
+    default:
+        log_warning(logger, "Operacion %d no implementada en aceptar_conexiones_storage", cod_operacion);
+        break;
+}
 
     }
 
@@ -93,29 +108,36 @@ t_paquete* paquete_con_tamaño_bloque = crear_paquete(TAMANIO_BLOQUE);
 }
 
 
-void* manejar_worker(void *arg){
+void* manejar_worker(void *arg) {
+    t_worker* worker = (t_worker*) arg;
+    int socket_worker = worker->socket;
+    int id_local = worker->id;
 
-    int socket_worker = *(int*)arg;
-    free(arg); // Liberamos el puntero que se pasó
+    printf("Manejamos la conexion del worker %d en socket %d\n", id_local, socket_worker);
 
-
-    printf("Manejamos la conexion del worker que ingreso \n");
-
-    while(1) {
+    while (1) {
         op_code cod_operacion = recibir_codigo_operacion(socket_worker);
 
-        if(cod_operacion == 0) { // Suponemos 0 = desconexión
-
-            decrementar_contador_worker(&cantidad_workers);
-            // usleep(1000);
-            log_info(logger,"#Se desconecta el Worker %d - Cantidad de Workers: %d",id_worker,cantidad_workers);
+        // tratar recv=0 o error como desconexión
+        if (cod_operacion == 0) {
+            // removemos por socket y obtenemos el struct (si existe)
+            t_worker* removed = eliminar_worker_de_lista(socket_worker);
+            if (removed) {
+                decrementar_contador_worker(&cantidad_workers);
+                log_info(logger,"#Se desconecta el Worker %d - Cantidad de Workers: %d", removed->id, cantidad_workers);
+                free(removed); // liberar memoria del t_worker
+            } else {
+                // Si no lo encontró, igual cerramos e informamos
+                log_warning(logger, "Desconexión: no se encontró worker para socket %d", socket_worker);
+                // Si el worker fue pasado por arg y no estaba en la lista, liberarlo:
+                free(worker);
+            }
             break;
         }
 
-     }
+        // --- manejar otros códigos operacionales aquí ---
+    }
 
     cerrar_socket(socket_worker);
-    
     pthread_exit(NULL);
-
- }
+}

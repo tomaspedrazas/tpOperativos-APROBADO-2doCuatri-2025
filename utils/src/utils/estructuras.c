@@ -2,6 +2,10 @@
 
 t_list* lista_bloques;
 
+
+t_list* workers_head = NULL;
+pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
+
 void crear_lista_bloques(int cantidad_bloques_a_agregar) {
     lista_bloques = list_create();
 
@@ -29,4 +33,66 @@ const char* estado_tag_to_string(t_estado_tag estado) {
         case COMMITED:       return "COMMITED";
         default:               return "DESCONOCIDO";
     }
+}
+
+void inicializar_lista_workers() {
+    workers_head = NULL;
+    pthread_mutex_init(&mutex_workers, NULL);
+    // mutex_cantidad ya fue inicializado arriba, pero si lo prefieres:
+    // pthread_mutex_init(&mutex_cantidad, NULL);
+}
+
+void agregar_worker_a_lista(t_worker* w) {
+    pthread_mutex_lock(&mutex_workers);
+
+    if (workers_head == NULL) {
+        workers_head = list_create();
+        if (workers_head == NULL) {
+            // manejo de error mínimo
+            pthread_mutex_unlock(&mutex_workers);
+            perror("list_create fallo");
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    list_add(workers_head, w);
+    pthread_mutex_unlock(&mutex_workers);
+}
+
+t_worker* eliminar_worker_de_lista(int socket) {
+    pthread_mutex_lock(&mutex_workers);
+
+    t_worker* eliminado = NULL;
+    if (workers_head != NULL) {
+        int size = list_size(workers_head);
+        for (int i = 0; i < size; ++i) {
+            t_worker* w = (t_worker*) list_get(workers_head, i);
+            if (w != NULL && w->socket == socket) {
+                eliminado = (t_worker*) list_remove(workers_head, i); // devuelve el elemento eliminado
+                break;
+            }
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_workers);
+    return eliminado;
+}
+
+t_worker* buscar_worker_por_socket(int socket) {
+    pthread_mutex_lock(&mutex_workers);
+
+    t_worker* encontrado = NULL;
+    if (workers_head != NULL) {
+        int size = list_size(workers_head);
+        for (int i = 0; i < size; ++i) {
+            t_worker* w = (t_worker*) list_get(workers_head, i);
+            if (w != NULL && w->socket == socket) {
+                encontrado = w;
+                break;
+            }
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_workers);
+    return encontrado;
 }

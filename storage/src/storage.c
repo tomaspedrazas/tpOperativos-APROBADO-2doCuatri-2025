@@ -24,6 +24,8 @@ int main(int argc, char* argv[]) {
     saludar("storage");
 
     cantidad_workers = 0;
+
+    inicializar_lista_workers();
     
     config = config_create("../src/storage.config");
 

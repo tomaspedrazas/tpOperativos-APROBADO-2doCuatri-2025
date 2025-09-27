@@ -8,6 +8,7 @@
 #include <utils/shared.h>
 #include <utils/conexiones.h>
 #include <utils/mensajes.h>
+#include <utils/estructuras.h>
 #include <string.h>
 #include <pthread.h>
 #include <string.h>
