@@ -135,9 +135,121 @@ void* manejar_worker(void *arg) {
             break;
         }
 
-        // --- manejar otros códigos operacionales aquí ---
+        switch(cod_operacion){
+
+         case CREAR_FILE:
+
+         t_archivo* archivo_a_crear = malloc(sizeof(t_archivo));
+
+         archivo_a_crear = recibir_file_a_crear(socket_worker);
+
+         crear_file_en_directorio(archivo_a_crear,ruta_archivo_files);
+
+         default: 
+
+         log_warning(logger, "No se reconoce la operacion recibida: %d desde el socket %d",cod_operacion,socket_worker);
+
+        }
     }
 
     cerrar_socket(socket_worker);
     pthread_exit(NULL);
+}
+
+
+t_archivo* recibir_file_a_crear(int conexion_worker){
+
+     t_paquete* paquete = malloc(sizeof(t_paquete));
+    
+    if (!paquete) {
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        return NULL;
+    }
+    paquete->codigo_operacion = CREAR_FILE;
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        log_error(logger, "Fallo al reservar memoria para buffer.");
+        free(paquete);
+        return NULL;
+    }
+
+    size_t size_tmp = 0;
+    int size_recv = recv(conexion_worker, &size_tmp, sizeof(size_t), MSG_WAITALL);
+    paquete->buffer->size = size_tmp;
+    if (size_recv <= 0) {
+        log_error(logger, "[Worker] Error al recibir tamaño del buffer");
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    log_info(logger, "[Worker] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    if (!paquete->buffer->stream) {
+        log_error(logger, "[Worker] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    int bytes_stream = recv(conexion_worker, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (bytes_stream <= 0) {
+        log_error(logger, "[Worker] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return NULL;
+    }
+
+    t_archivo* archivo;
+
+    archivo = deserializar_archivo(paquete->buffer);
+
+    return archivo;
+
+}
+
+t_archivo* deserializar_archivo(t_buffer* buffer){
+
+    t_archivo* archivo = malloc(sizeof(t_archivo));
+    void* stream = buffer->stream;
+    int offset = 0;
+
+    // --- 1️⃣ Deserializar nombre del archivo ---
+    int nombre_len = 0;
+    memcpy(&nombre_len, stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+    archivo->nombre = malloc(nombre_len + 1);
+    memcpy(archivo->nombre, stream + offset, nombre_len);
+    archivo->nombre[nombre_len] = '\0';
+    offset += nombre_len;
+
+    // --- 2️⃣ Deserializar nombre del primer tag ---
+    int tag_len = 0;
+    memcpy(&tag_len, stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+    char* nombre_tag = malloc(tag_len + 1);
+    memcpy(nombre_tag, stream + offset, tag_len);
+    nombre_tag[tag_len] = '\0';
+    offset += tag_len;
+
+    // --- 3️⃣ Crear el t_tag inicial ---
+    t_tag* tag_inicial = malloc(sizeof(t_tag));
+    tag_inicial->nombre_tag = nombre_tag;
+    tag_inicial->estado = WORK_IN_PROGRESS;   // o el valor por defecto que uses
+    tag_inicial->tamanio = 0;
+    tag_inicial->bloques_fisicos_asociados = list_create();
+    tag_inicial->cantidad_bloques = 0;
+
+    // --- 4️⃣ Crear la lista de tags del archivo ---
+    archivo->tags_archivo = list_create();
+
+    // --- 5️⃣ Agregar el tag inicial a la lista ---
+    list_add(archivo->tags_archivo, tag_inicial);
+
+    return archivo;
 }

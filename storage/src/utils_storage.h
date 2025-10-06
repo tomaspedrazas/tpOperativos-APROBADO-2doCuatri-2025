@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <semaforos_storage.h>
+#include <creacion_files.h>
 
 
 extern char* puerto_escucha_storage;
@@ -50,5 +51,7 @@ void* aceptar_conexiones_storage(void* arg);
 void* manejar_worker(void* arg);
 void enviar_tamanio_bloque(int socket_cliente);
 int recibir_identificador(int socket_cliente);
+t_archivo* recibir_file_a_crear(int socket_cliente);
+t_archivo* deserializar_archivo(t_buffer* buffer);
 
 #endif

@@ -269,3 +269,111 @@ void crear_hard_link(const char* ruta_origen, const char* ruta_destino) {
         printf("Hard link creado: %s -> %s\n", ruta_destino, ruta_origen);
     }
 }
+
+void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file) {
+    if (archivo == NULL || archivo->nombre == NULL || list_get(archivo->tags_archivo, 0) == NULL) {
+        fprintf(stderr, "Error: archivo o tag no válidos.\n");
+        return;
+    }
+
+    char ruta_archivo[PATH_MAX];
+
+    // Copiamos ruta_file a ruta_archivo
+    strncpy(ruta_archivo, ruta_file, sizeof(ruta_archivo) - 1);
+    ruta_archivo[sizeof(ruta_archivo) - 1] = '\0';
+
+    // Concatenamos '/' y el nombre del archivo
+    if (strlen(ruta_archivo) + 1 + strlen(archivo->nombre) >= sizeof(ruta_archivo)) {
+        fprintf(stderr, "Error: ruta del archivo demasiado larga.\n");
+        return;
+    }
+    strncat(ruta_archivo, "/", sizeof(ruta_archivo) - strlen(ruta_archivo) - 1);
+    strncat(ruta_archivo, archivo->nombre, sizeof(ruta_archivo) - strlen(ruta_archivo) - 1);
+
+    // Chequear si el archivo ya existe
+    if (existe_directorio(ruta_archivo)) {
+        printf("Error: el archivo '%s' ya existe en el filesystem.\n", archivo->nombre);
+        return;
+    }
+
+    // Crear el directorio del archivo
+
+    // Obtener el tag a crear
+    t_tag* tag_a_crear = list_get(archivo->tags_archivo, 0);
+
+    char ruta_tag[PATH_MAX];
+    strncpy(ruta_tag, ruta_archivo, sizeof(ruta_tag) - 1);
+    ruta_tag[sizeof(ruta_tag) - 1] = '\0';
+
+    // Concatenamos '/' y el nombre del tag
+    if (strlen(ruta_tag) + 1 + strlen(tag_a_crear->nombre_tag) >= sizeof(ruta_tag)) {
+        fprintf(stderr, "Error: ruta del tag demasiado larga.\n");
+        return;
+    }
+    strncat(ruta_tag, "/", sizeof(ruta_tag) - strlen(ruta_tag) - 1);
+    strncat(ruta_tag, tag_a_crear->nombre_tag, sizeof(ruta_tag) - strlen(ruta_tag) - 1);
+
+    // Chequear si el tag ya existe
+    if (existe_directorio(ruta_tag)) {
+        printf("Error: el tag '%s' ya existe dentro de '%s'.\n",
+               tag_a_crear->nombre_tag, archivo->nombre);
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_filesystem);
+     // Crear el directorio del archivo
+    crear_directorio_si_no_existe(ruta_archivo);
+    // Crear el directorio del tag
+    crear_directorio_si_no_existe(ruta_tag);
+    // Genera el metadata.config dentro de la ruta del tag
+    generar_metadata_config_archivo_nuevo(ruta_tag,tag_a_crear);
+    pthread_mutex_unlock(&mutex_filesystem);
+
+    printf("Estructura creada exitosamente:\n");
+    printf("Se creo el archivo %s \n", archivo->nombre);
+    printf("Se creo el tag %s \n", tag_a_crear->nombre_tag);
+}
+
+
+bool existe_directorio(const char* ruta) {
+    struct stat st = {0};
+    return (stat(ruta, &st) == 0 && S_ISDIR(st.st_mode));
+}
+
+void crear_directorio_si_no_existe(const char* ruta) {
+    struct stat st = {0};
+    if (stat(ruta, &st) == -1) {
+        if (mkdir(ruta, 0777) == -1) {
+            perror("Error al crear directorio");
+        }
+    }
+}
+
+
+void generar_metadata_config_archivo_nuevo(const char* directorio, t_tag* tag){
+if (!directorio || !tag) return;
+
+    // Armamos la ruta completa
+    char ruta[512];
+    snprintf(ruta, sizeof(ruta), "%s/metadata.config", directorio);
+
+    FILE* archivo = fopen(ruta, "w");
+    if (!archivo) {
+        perror("Error al crear metadata.config");
+        return;
+    }
+
+    // Escribimos TAMAÑO
+    fprintf(archivo, "TAMAÑO=%zu\n", tag->tamanio);
+
+    // Escribimos BLOCKS en formato [x,y,z]
+    fprintf(archivo, "BLOCKS=[]\n");
+    
+
+    // Escribimos ESTADO
+    fprintf(archivo, "ESTADO=%s\n", estado_tag_to_string(tag->estado));
+
+    fclose(archivo);
+
+}
+

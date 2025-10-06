@@ -5,6 +5,8 @@
 
 extern pthread_mutex_t mutex_contador_worker;
 
+extern pthread_mutex_t mutex_filesystem;
+
 void aumentar_contador_worker(int *contador_worker);
 
 void decrementar_contador_worker(int *contador_worker);
