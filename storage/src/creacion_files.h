@@ -16,6 +16,9 @@
 #include <fcntl.h>
 #include <funciones_bitmap.h>
 #include <unistd.h>
+#include <limits.h>
+#include <sys/stat.h>
+#include <semaforos_storage.h>
 
 void crear_metadata(const char* ruta_metadata, const char* estado, const int* bloques, int cantidad_bloques, size_t tamanio);
 
@@ -36,5 +39,13 @@ void marcar_bloque_ocupado_en_bitmap(const char* ruta_bitmap, int bloque_num,int
 void llenar_bloque_inicial_con_ceros(const char* ruta_bloque, int tamanio_bloque);
 
 void crear_hard_link(const char* ruta_origen, const char* ruta_destino);
+
+void crear_file_en_directorio(t_archivo* archivo,const char* ruta_file);
+
+bool existe_directorio(const char* ruta);
+
+void crear_directorio_si_no_existe(const char* ruta);
+
+void generar_metadata_config_archivo_nuevo(const char* directorio, t_tag* tag);
 
 #endif

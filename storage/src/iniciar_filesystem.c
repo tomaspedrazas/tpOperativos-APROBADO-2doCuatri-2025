@@ -79,11 +79,8 @@ void iniciar_filesystem(){
 
         free(ruta_archivo_hash_index);
 
-
-
     }    
     
-
 }
 
 void armar_archivo_bitmap_nuevo(){
