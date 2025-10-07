@@ -307,7 +307,22 @@ void procesar_instruccion(t_query *query, char *linea){
 
         log_info(logger, "Se recibio la instruccion: CREATE, el archivo: %s, y tag: %s", archivo_a_crear, tag);
 
-        //TODO, lo q va a hacer realmente
+        int len_archivo_a_crear = strlen(archivo_a_crear);
+
+        t_paquete* paquete_con_file_a_enviar = crear_paquete(CREAR_FILE);
+
+        agregar_a_paquete(paquete_con_file_a_enviar,&len_archivo_a_crear,sizeof(int));
+        agregar_a_paquete(paquete_con_file_a_enviar,archivo_a_crear,len_archivo_a_crear);
+
+        int tag_len = strlen(tag) + 1;
+        agregar_a_paquete(paquete_con_file_a_enviar, &tag_len, sizeof(int));  // tamaño
+        agregar_a_paquete(paquete_con_file_a_enviar, tag, tag_len);  // contenido
+
+        enviar_paquete(paquete_con_file_a_enviar,conexion_storage);
+
+        log_info(logger,"Se envia el archivo %s a storage para crearlo",archivo_a_crear);
+
+        eliminar_paquete(paquete_con_file_a_enviar);
 
         break;
     

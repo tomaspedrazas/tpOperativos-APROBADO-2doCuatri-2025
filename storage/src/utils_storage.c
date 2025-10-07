@@ -139,11 +139,13 @@ void* manejar_worker(void *arg) {
 
          case CREAR_FILE:
 
+         log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
+
          t_archivo* archivo_a_crear = malloc(sizeof(t_archivo));
 
          archivo_a_crear = recibir_file_a_crear(socket_worker);
 
-         crear_file_en_directorio(archivo_a_crear,ruta_archivo_files);
+         crear_file_en_directorio(archivo_a_crear,ruta_archivo_files,retardo_operacion_entero);
 
          default: 
 

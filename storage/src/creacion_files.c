@@ -270,7 +270,7 @@ void crear_hard_link(const char* ruta_origen, const char* ruta_destino) {
     }
 }
 
-void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file) {
+void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retardo_operacion_entero) {
     if (archivo == NULL || archivo->nombre == NULL || list_get(archivo->tags_archivo, 0) == NULL) {
         fprintf(stderr, "Error: archivo o tag no válidos.\n");
         return;
@@ -292,7 +292,7 @@ void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file) {
 
     // Chequear si el archivo ya existe
     if (existe_directorio(ruta_archivo)) {
-        printf("Error: el archivo '%s' ya existe en el filesystem.\n", archivo->nombre);
+       log_error(logger,"Error: el archivo '%s' ya existe en el filesystem.\n", archivo->nombre);
         return;
     }
 
@@ -315,17 +315,20 @@ void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file) {
 
     // Chequear si el tag ya existe
     if (existe_directorio(ruta_tag)) {
-        printf("Error: el tag '%s' ya existe dentro de '%s'.\n",
+        log_error(logger,"Error: el tag '%s' ya existe dentro de '%s'.\n",
                tag_a_crear->nombre_tag, archivo->nombre);
         return;
     }
 
     pthread_mutex_lock(&mutex_filesystem);
      // Crear el directorio del archivo
+    usleep(retardo_operacion_entero * 1000);
     crear_directorio_si_no_existe(ruta_archivo);
     // Crear el directorio del tag
+    usleep(retardo_operacion_entero * 1000);
     crear_directorio_si_no_existe(ruta_tag);
     // Genera el metadata.config dentro de la ruta del tag
+    usleep(retardo_operacion_entero * 1000);
     generar_metadata_config_archivo_nuevo(ruta_tag,tag_a_crear);
     pthread_mutex_unlock(&mutex_filesystem);
 
