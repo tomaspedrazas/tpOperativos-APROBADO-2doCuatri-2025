@@ -257,7 +257,7 @@ t_query* deserializar_query(t_buffer* buffer){
     return query; 
 }
 
-void *gestionar_query(t_query *query){
+void gestionar_query(t_query *query){
     size_t tamanio_path_unido = strlen(query->path_query) + strlen(path_scripts);
     char *path_archivo = malloc(tamanio_path_unido);
     strcpy(path_archivo, path_scripts);
@@ -269,25 +269,25 @@ void *gestionar_query(t_query *query){
     if(archivo == NULL){
         log_error(logger, "El archivo buscado no se encuentra en el directorio de Queries.");
         perror("Error al abrir el archivo.");
-        return 0;
+        exit(EXIT_FAILURE);
     }
 
-    char *linea = NULL;
-    size_t len = 0;
-    ssize_t read;
+char *linea = NULL;
+size_t len = 0;
+ssize_t read;
 
-    while ((read = getline(&linea, &len, archivo)) != -1) {
-        // limpiar salto de línea
-        if (linea[read - 1] == '\n') {
-            linea[read - 1] = '\0';
-        }
-        log_info(logger, "Se leyo la linea: %s", linea);
-
-        procesar_instruccion(query, linea);
+while ((read = getline(&linea, &len, archivo)) != -1) {
+    if (read > 0 && linea[read - 1] == '\n') {
+        linea[read - 1] = '\0';
     }
+    log_info(logger, "Se leyo la linea: %s", linea);
 
-    free(path_archivo);
-    return 0;
+    procesar_instruccion(query, linea);
+}
+
+// liberar el buffer que getline reservó
+free(linea);
+linea = NULL;
 }
 
 void procesar_instruccion(t_query *query, char *linea){
@@ -331,14 +331,15 @@ void procesar_instruccion(t_query *query, char *linea){
     }
 
     //HAsta aca va a ser una neuva funcion q sea executa donde ejecute una a una.
+
+     destruir_instruccion(instruccion);
 }
 
 t_instruccion* generar_instruccion(char* linea){
     t_instruccion *instruccion = malloc(sizeof(t_instruccion));
     if (!instruccion) {
         log_error(logger, "Error al reservar memoria para instruccion");
-        free(linea);
-        return 0;
+        return NULL; // no free(linea) aquí
     }
 
     instruccion->tipo = NULL;
@@ -349,12 +350,10 @@ t_instruccion* generar_instruccion(char* linea){
     char** partes = descomponer_cadena_instruccion(linea, " ");
     if (partes == NULL) {
         free(instruccion);
-        free(linea);
-        return NULL;
+        return NULL; // no free(linea) aquí
     }
 
-    // Asigno las partes al struct de instrucción
-    // Lo hago anidado porque cuando una posición es NULL se sabe que es la última, y seguir provocaría un error
+    // Asigno las partes al struct de instrucción (las strings ya vienen con strdup)
     if (partes[0] != NULL) {
         instruccion->tipo = partes[0];
         if (partes[1] != NULL) {
@@ -374,13 +373,15 @@ t_instruccion* generar_instruccion(char* linea){
              instruccion->valor2 ? instruccion->valor2 : "NULL",
              instruccion->valor3 ? instruccion->valor3 : "NULL");
 
+    // liberar SOLO el array de punteros; no liberar las cadenas porque ahora forman parte de instruccion
     free(partes);
-    free(linea);
 
+    // NO liberar 'linea' aquí, la gestora (getline loop) se encargará
     log_info(logger, "Instrucción deserializada correctamente");
 
     return instruccion;
 }
+
 
 tipo_instruccion convert_a_enum_tipo_instruccion(char *cadena_tipo){
 
@@ -436,4 +437,13 @@ char** descomponer_cadena_instruccion(char *cadena, char *delimitador) {
 
     log_info(logger, "[CPU] Cadena de instrucción descompuesta en %d partes", cantidad_tokens);
     return instruccion_array;
+}
+
+void destruir_instruccion(t_instruccion* instr) {
+    if (!instr) return;
+    if (instr->tipo) free(instr->tipo);
+    if (instr->valor1) free(instr->valor1);
+    if (instr->valor2) free(instr->valor2);
+    if (instr->valor3) free(instr->valor3);
+    free(instr);
 }

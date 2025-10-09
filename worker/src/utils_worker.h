@@ -45,10 +45,11 @@ void gestionar_master();
 char *recibir_path_query_de_master(int conexion_master);
 t_query *recibir_query_de_master(int conexion_master);
 t_query* deserializar_query(t_buffer* buffer);
-void* gestionar_query(t_query* query);
+void gestionar_query(t_query* query);
 void procesar_instruccion(t_query *query, char *linea);
 t_instruccion* generar_instruccion(char* linea);
 char** descomponer_cadena_instruccion(char *cadena, char *delimitador);
 tipo_instruccion convert_a_enum_tipo_instruccion(char *cadena_tipo);
+void destruir_instruccion(t_instruccion* instr);
 
 #endif
