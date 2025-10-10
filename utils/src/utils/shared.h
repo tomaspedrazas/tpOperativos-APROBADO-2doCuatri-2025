@@ -59,7 +59,8 @@ typedef enum{
     FLUSH,
     DELETE,
     END,
-    ERROR_AL_CASTEAR_A_ENUM
+    ERROR_AL_CASTEAR_A_ENUM,
+    TRUNCAR_FILE
 }tipo_instruccion;
 
 #endif
