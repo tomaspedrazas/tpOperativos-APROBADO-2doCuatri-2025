@@ -375,6 +375,8 @@ void procesar_instruccion(t_query *query, char *linea){
 
         log_info(logger, "[WORKER] Envia paquete con stream. Size: %zu", paquete_con_file_a_enviar->buffer->size);
 
+        log_info(logger, "El paquete a enviar desde contiene en orden: el largo del nombre de archivo: %d, el nombre de archivo %s, el largo del nombre de tag: %d, el nombre del tag %s, el tamanio a truncar %d desde el id_query: %d",len_archivo_a_modificar,archivo_a_modificar,tag_len,tag,nuevo_tamanio,query->id_query);
+
         enviar_paquete(paquete_con_file_a_enviar,conexion_storage);
 
         log_info(logger,"Se envia el archivo %s a storage para modificarlo.",archivo_a_modificar);

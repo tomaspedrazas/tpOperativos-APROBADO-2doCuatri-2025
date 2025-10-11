@@ -149,6 +149,8 @@ void* manejar_worker(void *arg) {
 
             crear_file_en_directorio(archivo_a_crear,ruta_archivo_files,retardo_operacion_entero,query_id);
 
+            break;
+
          case TRUNCATE_FILE:
 
             log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
@@ -163,23 +165,30 @@ void* manejar_worker(void *arg) {
 
             //concatena nombre_file_a_truncar_con_directorio_files
 
-            char* ruta_file_a_buscar = string_new();
+            log_info(logger,"Pasa luego de la recibir el comando de truncado y deserializar las variables");
+            log_info(logger,"Se recibio desde la query: %d el tamanio a truncar: %d, el nombre file a buscar: %s, el nombre tag a buscar: %s",query_id,tamanio_recibido,nombre_file_a_truncar,nombre_tag_a_truncar);
 
-            string_append(&ruta_file_a_buscar,ruta_archivo_files);
+            char* ruta_file_a_buscar = string_duplicate(ruta_archivo_files);
+
             string_append(&ruta_file_a_buscar,"/");
             string_append(&ruta_file_a_buscar,nombre_file_a_truncar);
+            log_info(logger,"La ruta a buscar el file es %s",ruta_file_a_buscar);
 
-            char* ruta_tag_a_buscar = string_new();
+            char* ruta_tag_a_buscar = string_duplicate(ruta_file_a_buscar);
 
-            string_append(&ruta_tag_a_buscar,ruta_archivo_files);
             string_append(&ruta_tag_a_buscar,"/");
             string_append(&ruta_tag_a_buscar,nombre_tag_a_truncar);
+            log_info(logger,"La ruta a buscar el tag es %s",ruta_tag_a_buscar);
+
 
             truncar_archivo(tamanio_recibido,ruta_file_a_buscar,ruta_tag_a_buscar,block_size);
+
+            break;
 
          default: 
 
          log_warning(logger, "No se reconoce la operacion recibida: %d desde el socket %d",cod_operacion,socket_worker);
+         break;
 
         }
     }
@@ -297,7 +306,7 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
     
     if (!paquete) {
         log_error(logger, "Fallo al reservar memoria para paquete.");
-        exit(EXIT_FAILURE);
+        return;
     }
     paquete->codigo_operacion = TRUNCATE_FILE;
 
@@ -305,7 +314,7 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
     if (!paquete->buffer) {
         log_error(logger, "Fallo al reservar memoria para buffer.");
         free(paquete);
-        exit(EXIT_FAILURE);
+        return;
     }
 
     size_t size_tmp = 0;
@@ -315,7 +324,7 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
         log_error(logger, "[STORAGE] Error al recibir tamaño del buffer");
         free(paquete->buffer);
         free(paquete);
-        exit(EXIT_FAILURE);
+        return;
     }
 
     log_info(logger, "[STORAGE] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
@@ -325,7 +334,7 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
         log_error(logger, "[STORAGE] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
         free(paquete->buffer);
         free(paquete);
-        exit(EXIT_FAILURE);
+        return;
     }
 
     int bytes_stream = recv(conexion_worker, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
@@ -334,57 +343,91 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
         free(paquete->buffer->stream);
         free(paquete->buffer);
         free(paquete);
-        exit(EXIT_FAILURE);
+        return;
     }
 
     log_info(logger,"Recibe los bytes del buffer del paquete al recibir TRUNCATE");
 
-    deserializar_truncado_archivo(tamanio,nombre_file,nombre_tag,paquete->buffer,id_query);
 
-}
-
-void deserializar_truncado_archivo(int* tamanio,char** nombre_file,char** nombre_tag,t_buffer* buffer,int* id_query){
-
-    log_info(logger,"Ingresa a deserializacion de TRUNCATE");
-
-    void* stream = buffer->stream;
+    void* stream = paquete->buffer->stream;
     int offset = 0;
-
-    
 
     int nombre_archivo_len;
     memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
     offset += sizeof(int);
 
-    log_info(logger,"Pasa por el memcpy del largo del nombre del archivo");
 
-    nombre_file = malloc(nombre_archivo_len + 1);
-    memcpy(&nombre_file, stream + offset,nombre_archivo_len);
+    char* nombre_file_a_recibir = malloc(nombre_archivo_len + 1);
+
+    memcpy(nombre_file_a_recibir, stream + offset,nombre_archivo_len);
     offset += nombre_archivo_len;
 
-    log_info(logger,"Pasa por el memcpy del nombre del archivo");
+
 
     int nombre_tag_len;
     memcpy(&nombre_tag_len, stream + offset,sizeof(int));
     offset += sizeof(int);
 
-    log_info(logger,"Pasa por el memcpy del largo del nombre del tag");
+
+    char* nombre_tag_a_recibir = malloc(nombre_tag_len + 1);
+    memcpy(nombre_tag_a_recibir, stream + offset,nombre_tag_len);
+    offset += nombre_tag_len;
+
+
+    memcpy(tamanio,stream + offset, sizeof(int));
+    offset += sizeof(int);
+
+
+    memcpy(id_query,stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+
+    log_info(logger,"Deserializacion de Truncate exitosa");
+
+    *nombre_file = string_duplicate(nombre_file_a_recibir);
+
+    *nombre_tag = string_duplicate(nombre_tag_a_recibir);
+
+
+
+    
+
+    // deserializar_truncado_archivo(tamanio,nombre_file,nombre_tag,paquete->buffer,id_query);
+
+}
+
+void deserializar_truncado_archivo(int* tamanio,char** nombre_file,char** nombre_tag,t_buffer* buffer,int* id_query){
+
+
+    void* stream = buffer->stream;
+    int offset = 0;
+
+    int nombre_archivo_len;
+    memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    nombre_file = malloc(nombre_archivo_len + 1);
+    memcpy(&nombre_file, stream + offset,nombre_archivo_len);
+    offset += nombre_archivo_len;
+
+
+    int nombre_tag_len;
+    memcpy(&nombre_tag_len, stream + offset,sizeof(int));
+    offset += sizeof(int);
+
 
     nombre_tag = malloc(nombre_tag_len + 1);
     memcpy(&nombre_tag, stream + offset,nombre_tag_len);
     offset += nombre_tag_len;
 
-    log_info(logger,"Pasa por el memcpy del nombre del tag");
 
     memcpy(&tamanio,stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    log_info(logger,"Pasa por el memcpy del tamanio a modificar");
 
     memcpy(&id_query,stream + offset,sizeof(int));
     offset += sizeof(int);
 
-    log_info(logger,"Pasa por el memcpy del id_query a modificar");
 
     log_info(logger,"Deserializacion de Truncate exitosa");
 }
