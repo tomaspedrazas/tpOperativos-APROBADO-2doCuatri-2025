@@ -31,7 +31,16 @@ typedef enum {
     WORKER_ENVIAR_IDENTIFICADOR = 5,
     ENVIAR_PATH_QUERY_MASTER = 6,
     ENVIAR_QUERY_MASTER_WORKER = 7,
-    CREAR_FILE = 8
+    CREAR_FILE = 8,
+    TRUNCATE_FILE = 9,
+    WRITE_FILE = 10,
+    READ_FILE = 11,
+    TAG_FILE = 12,
+    COMMIT_FILE = 13,
+    FLUSH_FILE = 14,
+    DELETE_FILE = 15,
+    END_FILE = 16,
+    FINALIZACION_QUERY = 17 //cuando un worker finaliza una query y le avisa al master
     
 }op_code;
 
@@ -59,8 +68,7 @@ typedef enum{
     FLUSH,
     DELETE,
     END,
-    ERROR_AL_CASTEAR_A_ENUM,
-    TRUNCAR_FILE
+    ERROR_AL_CASTEAR_A_ENUM
 }tipo_instruccion;
 
 #endif

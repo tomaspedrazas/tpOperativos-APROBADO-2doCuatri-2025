@@ -35,6 +35,16 @@ const char* estado_tag_to_string(t_estado_tag estado) {
     }
 }
 
+t_estado_tag string_to_estado_tag(const char* str) {
+    if (strcmp(str, "WORK_IN_PROGRESS") == 0) return WORK_IN_PROGRESS;
+    if (strcmp(str, "COMMITED") == 0) return COMMITED;
+    else{
+
+        return ERROR;
+    
+    }
+}
+
 void inicializar_lista_workers() {
     workers_head = NULL;
     pthread_mutex_init(&mutex_workers, NULL);

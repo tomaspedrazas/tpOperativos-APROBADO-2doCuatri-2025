@@ -18,7 +18,8 @@ typedef struct {
 typedef enum{
 
     WORK_IN_PROGRESS,
-    COMMITED
+    COMMITED,
+    ERROR
 
 } t_estado_tag;
 
@@ -58,6 +59,7 @@ t_worker* eliminar_worker_de_lista(int socket);
 t_worker* buscar_worker_por_socket(int socket);
 
 const char* estado_tag_to_string(t_estado_tag estado);
+t_estado_tag string_to_estado_tag(const char* str);
 
 
 

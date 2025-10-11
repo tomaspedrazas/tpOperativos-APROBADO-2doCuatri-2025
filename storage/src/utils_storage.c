@@ -153,7 +153,7 @@ void* manejar_worker(void *arg) {
 
             log_info(logger,"##<%d> - File Creado <%s>:<%s>",query_id,archivo_a_crear->nombre,tag_inicial->nombre_tag);
 
-         case TRUNCAR_FILE:
+         case TRUNCATE_FILE:
 
             log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
 
@@ -301,7 +301,7 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
         log_error(logger, "Fallo al reservar memoria para paquete.");
         exit(EXIT_FAILURE);
     }
-    paquete->codigo_operacion = TRUNCAR_FILE;
+    paquete->codigo_operacion = TRUNCATE_FILE;
 
     paquete->buffer = malloc(sizeof(t_buffer));
     if (!paquete->buffer) {
