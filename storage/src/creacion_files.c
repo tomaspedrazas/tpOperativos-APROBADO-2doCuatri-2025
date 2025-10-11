@@ -270,7 +270,7 @@ void crear_hard_link(const char* ruta_origen, const char* ruta_destino) {
     }
 }
 
-void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retardo_operacion_entero) {
+void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retardo_operacion_entero,int id_query) {
     if (archivo == NULL || archivo->nombre == NULL || list_get(archivo->tags_archivo, 0) == NULL) {
         fprintf(stderr, "Error: archivo o tag no válidos.\n");
         return;
@@ -335,6 +335,10 @@ void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int reta
     printf("Estructura creada exitosamente:\n");
     printf("Se creo el archivo %s \n", archivo->nombre);
     printf("Se creo el tag %s \n", tag_a_crear->nombre_tag);
+
+    log_info(logger,"##<%d> - File Creado <%s>:<%s>",id_query,archivo->nombre,tag_a_crear->nombre_tag);
+
+
 }
 
 

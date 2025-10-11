@@ -360,6 +360,8 @@ void procesar_instruccion(t_query *query, char *linea){
 
         t_paquete* paquete_con_file_a_enviar = crear_paquete(TRUNCATE_FILE);
 
+        log_info(logger,"Se crea paquete con op: %d TRUNCATE FILE",paquete_con_file_a_enviar->codigo_operacion);
+
         agregar_a_paquete(paquete_con_file_a_enviar,&len_archivo_a_modificar,sizeof(int));
         agregar_a_paquete(paquete_con_file_a_enviar,archivo_a_modificar,len_archivo_a_modificar);
 
@@ -370,6 +372,8 @@ void procesar_instruccion(t_query *query, char *linea){
         agregar_a_paquete(paquete_con_file_a_enviar, &nuevo_tamanio, sizeof(int));
 
         agregar_a_paquete(paquete_con_file_a_enviar, &query->id_query, sizeof(int));
+
+        log_info(logger, "[WORKER] Envia paquete con stream. Size: %zu", paquete_con_file_a_enviar->buffer->size);
 
         enviar_paquete(paquete_con_file_a_enviar,conexion_storage);
 

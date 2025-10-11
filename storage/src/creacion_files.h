@@ -40,7 +40,7 @@ void llenar_bloque_inicial_con_ceros(const char* ruta_bloque, int tamanio_bloque
 
 void crear_hard_link(const char* ruta_origen, const char* ruta_destino);
 
-void crear_file_en_directorio(t_archivo* archivo,const char* ruta_file,int retardo_operacion_entero);
+void crear_file_en_directorio(t_archivo* archivo,const char* ruta_file,int retardo_operacion_entero, int id_query);
 
 bool existe_directorio(const char* ruta);
 
