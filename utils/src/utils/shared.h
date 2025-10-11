@@ -41,7 +41,6 @@ typedef enum {
     DELETE_FILE = 15,
     END_FILE = 16,
     FINALIZACION_QUERY = 17 //cuando un worker finaliza una query y le avisa al master
-    
 }op_code;
 
 typedef struct {
