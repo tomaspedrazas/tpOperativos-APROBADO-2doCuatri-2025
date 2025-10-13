@@ -147,7 +147,33 @@ void* manejar_worker(void *arg) {
 
             archivo_a_crear = recibir_file_a_crear(socket_worker,&query_id);
 
-            crear_file_en_directorio(archivo_a_crear,ruta_archivo_files,retardo_operacion_entero,query_id);
+            int operacion =  crear_file_en_directorio(archivo_a_crear,ruta_archivo_files,retardo_operacion_entero,query_id);
+
+                switch(operacion){
+
+                     op_code resultado_sobre_crear_archivo;
+
+                    case 3:
+
+                        resultado_sobre_crear_archivo = ARCHIVO_YA_EXISTE_EN_STORAGE;
+
+                        send(socket_worker,&resultado_sobre_crear_archivo,sizeof(op_code),MSG_WAITALL);
+
+                        break;
+
+                    case 5:
+
+                        resultado_sobre_crear_archivo = TAG_YA_EXISTE_EN_ARCHIVO;
+
+                        send(socket_worker,&resultado_sobre_crear_archivo,sizeof(op_code),MSG_WAITALL);
+
+                        break;
+
+
+                    default:
+
+                        break;
+                }
 
             break;
 
@@ -181,7 +207,41 @@ void* manejar_worker(void *arg) {
             log_info(logger,"La ruta a buscar el tag es %s",ruta_tag_a_buscar);
 
 
-            truncar_archivo(tamanio_recibido,ruta_file_a_buscar,ruta_tag_a_buscar,block_size);
+            int operacion_truncado = truncar_archivo(tamanio_recibido,ruta_file_a_buscar,ruta_tag_a_buscar,block_size);
+
+                switch (operacion_truncado)
+                {
+                    op_code resultado_operacion_truncado;
+
+
+                case 2:
+
+                    resultado_operacion_truncado = ARCHIVO_NO_EXISTENTE;
+                    
+                    send(socket_worker,&resultado_operacion_truncado,sizeof(op_code),0);
+
+                    break;
+
+                case 3:
+
+                    resultado_operacion_truncado = TAG_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_truncado,sizeof(op_code),0);
+
+                    break;
+
+                case 5:
+
+                    resultado_operacion_truncado = FILE_TAG_EN_ESTADO_COMMITED_NO_PUEDE_MODIFICARSE;
+
+                    send(socket_worker,&resultado_operacion_truncado,sizeof(op_code),0);
+
+                    break;
+
+                default:
+
+                    break;
+                }
 
             break;
 
@@ -289,7 +349,8 @@ t_archivo* deserializar_archivo(t_buffer* buffer,int* id_query){
     tag_inicial->estado = WORK_IN_PROGRESS;   // o el valor por defecto que uses
     tag_inicial->tamanio = 0;
     tag_inicial->bloques_fisicos_asociados = list_create();
-    tag_inicial->cantidad_bloques = 0;
+    tag_inicial->cantidad_bloques_logicos = 0;
+    tag_inicial->bloques_logicos = list_create();
 
     // --- 4️⃣ Crear la lista de tags del archivo ---
     archivo->tags_archivo = list_create();
@@ -388,11 +449,6 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
 
     *nombre_tag = string_duplicate(nombre_tag_a_recibir);
 
-
-
-    
-
-    // deserializar_truncado_archivo(tamanio,nombre_file,nombre_tag,paquete->buffer,id_query);
 
 }
 

@@ -17,12 +17,14 @@
 #include <funciones_bitmap.h>
 #include <unistd.h>
 #include <limits.h>
+#include <dirent.h>
 #include <sys/stat.h>
 #include <semaforos_storage.h>
 #include <creacion_files.h>
 
-void truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size);
-void leer_metadata_tag(const char* ruta_directorio, t_tag* tag);
+int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size);
+t_tag* leer_metadata_tag(const char* ruta_tag);
+void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int cantidad_bloques_logicos_tag);
 
 
 

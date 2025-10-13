@@ -92,7 +92,7 @@ list_add_in_index(tag_archivo_inicial->bloques_fisicos_asociados, 0, bloque_fisi
 
 printf("El primer bloque agregado al archivo %s es: %s ",tag_archivo_inicial->nombre_tag,bloque_fisico_asociado->nombre);
 
-tag_archivo_inicial->cantidad_bloques = 1;
+tag_archivo_inicial->cantidad_bloques_logicos = 1;
 
 return tag_archivo_inicial;
 
@@ -175,10 +175,10 @@ void generar_metadata_config(const char* directorio, t_tag* tag) {
 
     // Escribimos BLOCKS en formato [x,y,z]
     fprintf(archivo, "BLOCKS=[");
-    for (int i = 0; i < tag->cantidad_bloques; i++) {
+    for (int i = 0; i < tag->cantidad_bloques_logicos; i++) {
         int* bloque = (int*) list_get(tag->bloques_fisicos_asociados, i);
         fprintf(archivo, "%d", *bloque);
-        if (i < tag->cantidad_bloques - 1) {
+        if (i < tag->cantidad_bloques_logicos - 1) {
             fprintf(archivo, ",");
         }
     }
@@ -270,10 +270,10 @@ void crear_hard_link(const char* ruta_origen, const char* ruta_destino) {
     }
 }
 
-void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retardo_operacion_entero,int id_query) {
+int crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retardo_operacion_entero,int id_query) {
     if (archivo == NULL || archivo->nombre == NULL || list_get(archivo->tags_archivo, 0) == NULL) {
         fprintf(stderr, "Error: archivo o tag no válidos.\n");
-        return;
+        return 8;
     }
 
     char ruta_archivo[PATH_MAX];
@@ -285,7 +285,7 @@ void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int reta
     // Concatenamos '/' y el nombre del archivo
     if (strlen(ruta_archivo) + 1 + strlen(archivo->nombre) >= sizeof(ruta_archivo)) {
         fprintf(stderr, "Error: ruta del archivo demasiado larga.\n");
-        return;
+        return 2;
     }
     strncat(ruta_archivo, "/", sizeof(ruta_archivo) - strlen(ruta_archivo) - 1);
     strncat(ruta_archivo, archivo->nombre, sizeof(ruta_archivo) - strlen(ruta_archivo) - 1);
@@ -293,7 +293,8 @@ void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int reta
     // Chequear si el archivo ya existe
     if (existe_directorio(ruta_archivo)) {
        log_error(logger,"Error: el archivo '%s' ya existe en el filesystem.\n", archivo->nombre);
-        return;
+       
+        return 3;
     }
 
     // Crear el directorio del archivo
@@ -308,7 +309,7 @@ void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int reta
     // Concatenamos '/' y el nombre del tag
     if (strlen(ruta_tag) + 1 + strlen(tag_a_crear->nombre_tag) >= sizeof(ruta_tag)) {
         fprintf(stderr, "Error: ruta del tag demasiado larga.\n");
-        return;
+        return 4;
     }
     strncat(ruta_tag, "/", sizeof(ruta_tag) - strlen(ruta_tag) - 1);
     strncat(ruta_tag, tag_a_crear->nombre_tag, sizeof(ruta_tag) - strlen(ruta_tag) - 1);
@@ -317,7 +318,9 @@ void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int reta
     if (existe_directorio(ruta_tag)) {
         log_error(logger,"Error: el tag '%s' ya existe dentro de '%s'.\n",
                tag_a_crear->nombre_tag, archivo->nombre);
-        return;
+
+        
+        return 5;
     }
 
     pthread_mutex_lock(&mutex_filesystem);
@@ -338,7 +341,7 @@ void crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int reta
 
     log_info(logger,"##<%d> - File Creado <%s>:<%s>",id_query,archivo->nombre,tag_a_crear->nombre_tag);
 
-
+    return 6;
 }
 
 
