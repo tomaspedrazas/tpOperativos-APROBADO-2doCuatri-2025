@@ -31,7 +31,7 @@ typedef struct {
 typedef struct {
     char* ruta_bloque_logico;   // ruta al .dat lógico
     char* ruta_bloque_fisico;   // ruta al .dat físico (link destino)
-    ino_t inode_fisico;         // número de inodo del bloque físico (para verificación)
+    int numero_bloque_fisico;         // número de inodo del bloque físico (para verificación)
 } t_bloque_logico;
 
 typedef struct {
@@ -41,7 +41,7 @@ typedef struct {
     t_list* bloques_fisicos_asociados;
     t_list* bloques_logicos; 
     int cantidad_bloques_fisicos;
-    int cantidad_bloques_logicos;
+    int cantidad_bloques_logicos; 
 } t_tag;
 
 

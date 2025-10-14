@@ -206,8 +206,10 @@ void* manejar_worker(void *arg) {
             string_append(&ruta_tag_a_buscar,nombre_tag_a_truncar);
             log_info(logger,"La ruta a buscar el tag es %s",ruta_tag_a_buscar);
 
+            pthread_mutex_lock(&mutex_filesystem);
+            int operacion_truncado = truncar_archivo(tamanio_recibido,ruta_file_a_buscar,ruta_tag_a_buscar,block_size,punto_montaje);
+            pthread_mutex_unlock(&mutex_filesystem);
 
-            int operacion_truncado = truncar_archivo(tamanio_recibido,ruta_file_a_buscar,ruta_tag_a_buscar,block_size);
 
                 switch (operacion_truncado)
                 {
@@ -242,6 +244,18 @@ void* manejar_worker(void *arg) {
 
                     break;
                 }
+
+            case TAG_FILE:
+
+                log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
+
+
+                char* nombre_file_origen;
+                char* nombre_tag_origen;
+
+                char* nombre_file_destino;
+                char* nombre_tag_destino;
+
 
             break;
 
@@ -452,38 +466,55 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
 
 }
 
-void deserializar_truncado_archivo(int* tamanio,char** nombre_file,char** nombre_tag,t_buffer* buffer,int* id_query){
 
+void recibir_operacion_tag(char** nombre_file_origen,char** nombre_tag_origen,char** nombre_file_destino,char** nombre_tag_destino,int* id_query,int conexion_worker){
 
-    void* stream = buffer->stream;
-    int offset = 0;
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    
+    if (!paquete) {
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        return;
+    }
+    paquete->codigo_operacion = TAG_FILE;
 
-    int nombre_archivo_len;
-    memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
-    offset += sizeof(int);
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        log_error(logger, "Fallo al reservar memoria para buffer.");
+        free(paquete);
+        return;
+    }
 
-    nombre_file = malloc(nombre_archivo_len + 1);
-    memcpy(&nombre_file, stream + offset,nombre_archivo_len);
-    offset += nombre_archivo_len;
+    size_t size_tmp = 0;
+    int size_recv = recv(conexion_worker, &size_tmp, sizeof(size_t), MSG_WAITALL);
+    paquete->buffer->size = size_tmp;
+    if (size_recv <= 0) {
+        log_error(logger, "[STORAGE] Error al recibir tamaño del buffer");
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
 
+    log_info(logger, "[STORAGE] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
 
-    int nombre_tag_len;
-    memcpy(&nombre_tag_len, stream + offset,sizeof(int));
-    offset += sizeof(int);
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    if (!paquete->buffer->stream) {
+        log_error(logger, "[STORAGE] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
 
+    int bytes_stream = recv(conexion_worker, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (bytes_stream <= 0) {
+        log_error(logger, "[STORAGE] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
 
-    nombre_tag = malloc(nombre_tag_len + 1);
-    memcpy(&nombre_tag, stream + offset,nombre_tag_len);
-    offset += nombre_tag_len;
+    log_info(logger,"Recibe los bytes del buffer del paquete al recibir TRUNCATE");
 
+    //Deserializar TAG
 
-    memcpy(&tamanio,stream + offset, sizeof(int));
-    offset += sizeof(int);
-
-
-    memcpy(&id_query,stream + offset,sizeof(int));
-    offset += sizeof(int);
-
-
-    log_info(logger,"Deserializacion de Truncate exitosa");
 }

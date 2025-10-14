@@ -1,6 +1,6 @@
 #include <manejo_files.h>
 
-int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size){
+int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage){
 
     if(tamanio_a_truncar < 0){
 
@@ -33,7 +33,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
     t_tag* tag_a_leer = malloc(sizeof(t_tag));
 
-    tag_a_leer = leer_metadata_tag(nombre_tag_a_buscar);
+    tag_a_leer = leer_metadata_tag(nombre_tag_a_buscar,ruta_storage);
 
     if(tag_a_leer->estado == COMMITED){
 
@@ -44,7 +44,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
     log_info(logger,"Pasa las validaciones, falta desarrollar TRUNCATE");
      // A desarrollar TRUNCATE
 
-
+    //Caso que el tamanio leido del metadata.config sea menor que el tamanio a truncar(Se agranda el tag)
     if(tag_a_leer->tamanio < tamanio_a_truncar){
 
         int diferencia_tamanio = tamanio_a_truncar - tag_a_leer->tamanio;
@@ -56,6 +56,23 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
         log_info(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
     }
 
+    //Caso que el tamanio leido del metadata.config sea mayor que el tamanio a truncar(Se achica el tag)
+    if(tag_a_leer->tamanio > tamanio_a_truncar){
+
+        int diferencia_tamanio = tag_a_leer->tamanio - tamanio_a_truncar;
+
+        int cant_bloques_logicos_a_eliminar = diferencia_tamanio / block_size;
+
+        eliminar_bloques_logicos(cant_bloques_logicos_a_eliminar,nombre_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos);
+    }
+
+    if(tag_a_leer->tamanio == tamanio_a_truncar){
+
+        return 18;
+
+
+    }
+
 
      free(tag_a_leer);
 
@@ -64,156 +81,116 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
 }
 
-/* void leer_metadata_tag(const char* ruta_directorio, t_tag* tag) {
-    if (!ruta_directorio || !tag) {
-        fprintf(stderr, "Error: ruta o tag nulo\n");
-        exit(EXIT_FAILURE);
-    }
 
-    // Construir ruta completa al archivo metadata.config
-    char ruta_metadata[512];
-    snprintf(ruta_metadata, sizeof(ruta_metadata), "%s/metadata.config", ruta_directorio);
 
+t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage) {
+    // Crear estructura base
+    t_tag* tag = malloc(sizeof(t_tag));
+    tag->nombre_tag = string_duplicate(strrchr(ruta_tag, '/') + 1);
+    tag->bloques_logicos = list_create();
+    tag->bloques_fisicos_asociados = list_create();
+    tag->cantidad_bloques_logicos = 0;
+    tag->cantidad_bloques_fisicos = 0;
+
+    // ---- Leer metadata.config ----
+    char* ruta_metadata = string_from_format("%s/metadata.config", ruta_tag);
     FILE* archivo = fopen(ruta_metadata, "r");
     if (!archivo) {
-        log_error(logger,"Error al abrir metadata.config");
-        exit(EXIT_FAILURE);
-    }
-
-    // Inicializar lista
-    tag->bloques_fisicos_asociados = list_create();
-
-    char linea[256];
-    while (fgets(linea, sizeof(linea), archivo)) {
-        // Eliminar salto de línea
-        linea[strcspn(linea, "\n")] = '\0';
-
-        // ---- TAMAÑO ----
-        if (strncmp(linea, "TAMAÑO=", 7) == 0) {
-            tag->tamanio = atoi(linea + 7);
-        }
-
-        // ---- BLOCKS ----
-        else if (strncmp(linea, "BLOCKS=", 7) == 0) {
-            char* inicio = strchr(linea, '[');
-            char* fin = strchr(linea, ']');
-            if (inicio && fin && fin > inicio) {
-                *fin = '\0';
-                inicio++; // salteo '['
-                char* token = strtok(inicio, ",");
-                while (token != NULL) {
-                    int* bloque = malloc(sizeof(int));
-                    *bloque = atoi(token);
-                    list_add(tag->bloques_fisicos_asociados, bloque);
-                    token = strtok(NULL, ",");
-                }
-            }
-        }
-
-        // ---- ESTADO ----
-        else if (strncmp(linea, "ESTADO=", 7) == 0) {
-            char* valor_estado = linea + 7;
-            tag->estado = string_to_estado_tag(valor_estado);
-        }
-    }
-
-    fclose(archivo);
-
-    tag->cantidad_bloques = list_size(tag->bloques_fisicos_asociados);
-
-    
-}
-
-*/
-
-
-
-t_tag* leer_metadata_tag(const char* ruta_tag) {
-    char ruta_metadata[PATH_MAX];
-    snprintf(ruta_metadata, sizeof(ruta_metadata), "%s/metadata.config", ruta_tag);
-
-    t_config* metadata = config_create(ruta_metadata);
-    if (!metadata) {
-        fprintf(stderr, "No se pudo leer metadata.config en %s\n", ruta_metadata);
+        perror("Error abriendo metadata.config");
+        free(tag);
+        free(ruta_metadata);
         return NULL;
     }
 
-    t_tag* tag = malloc(sizeof(t_tag));
-    memset(tag, 0, sizeof(t_tag));
+    char linea[256];
+    while (fgets(linea, sizeof(linea), archivo)) {
+        if (string_starts_with(linea, "TAMAÑO=")) {
+            tag->tamanio = atoi(linea + 7);
+        } else if (string_starts_with(linea, "BLOCKS=")) {
+             char* lista_bloques = string_substring_from(linea, 7);
+             string_trim(&lista_bloques);    
 
-    // ---- TAMAÑO ----
-    tag->tamanio = (size_t) config_get_int_value(metadata, "TAMAÑO");
+              // Sacamos los corchetes [ ]
+            if (lista_bloques[0] == '[')
+                memmove(lista_bloques, lista_bloques + 1, strlen(lista_bloques)); // corre 1 carácter a la izquierda
+            if (lista_bloques[strlen(lista_bloques) - 1] == ']')
+                lista_bloques[strlen(lista_bloques) - 1] = '\0';
+            
+             char** bloques = string_split(lista_bloques, ",");
 
-    // ---- ESTADO ----
-    char* estado_str = config_get_string_value(metadata, "ESTADO");
-    if (strcmp(estado_str, "WORK_IN_PROGRESS") == 0)
-        tag->estado = WORK_IN_PROGRESS;
-    else if (strcmp(estado_str, "COMMITED") == 0)
-        tag->estado = COMMITED;
-    else
-        tag->estado = ERROR;  // Por si se agrega otro valor futuro
+            for (int i = 0; bloques[i] != NULL; i++) {
+                int nro_bloque = atoi(bloques[i]);
+                list_add(tag->bloques_fisicos_asociados, (void*)(intptr_t)nro_bloque);
+                tag->cantidad_bloques_fisicos++;
+                }
 
-    // ---- BLOQUES FÍSICOS ----
-    char** bloques_array = config_get_array_value(metadata, "BLOCKS");
-    tag->bloques_fisicos_asociados = list_create();
+            string_array_destroy(bloques);
+            free(lista_bloques);
+        } else if (string_starts_with(linea, "ESTADO=")) {
+            char* estado_str = string_substring_from(linea, 7);
+            string_trim(&estado_str);
 
-    int i = 0;
-    while (bloques_array[i] != NULL) {
-        int* bloque = malloc(sizeof(int));
-        *bloque = atoi(bloques_array[i]);
-        list_add(tag->bloques_fisicos_asociados, bloque);
-        i++;
+            if (string_equals_ignore_case(estado_str, "WORK_IN_PROGRESS"))
+                tag->estado = WORK_IN_PROGRESS;
+            else if (string_equals_ignore_case(estado_str, "COMMITED"))
+                tag->estado = COMMITED;
+            else
+                tag->estado = ERROR;
+
+            free(estado_str);
+        }
     }
-    tag->cantidad_bloques_fisicos = i;
+    fclose(archivo);
+    free(ruta_metadata);
 
-    // ---- BLOQUES LÓGICOS ----
-    tag->bloques_logicos = list_create();
-    char ruta_logical_blocks[PATH_MAX];
-    snprintf(ruta_logical_blocks, sizeof(ruta_logical_blocks), "%s/logical_blocks", ruta_tag);
-
+    // ---- Buscar bloques lógicos ----
+    char* ruta_logical_blocks = string_from_format("%s/logical_blocks", ruta_tag);
     DIR* dir = opendir(ruta_logical_blocks);
-    if (dir) {
-        struct dirent* entry;
-        while ((entry = readdir(dir)) != NULL) {
-            if (entry->d_name[0] == '.') continue; // Ignorar "." y ".."
+    if (!dir) {
+        perror("Error abriendo logical_blocks");
+        free(ruta_logical_blocks);
+        return tag;
+    }
 
-            // Crear estructura bloque lógico
-            t_bloque_logico* bloque_log = malloc(sizeof(t_bloque_logico));
+    struct dirent* entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_type == DT_REG && string_ends_with(entry->d_name, ".dat")) {
+            t_bloque_logico* bloque = malloc(sizeof(t_bloque_logico));
 
-            // Ruta completa al bloque lógico
-            bloque_log->ruta_bloque_logico = string_from_format("%s/%s", ruta_logical_blocks, entry->d_name);
+            bloque->ruta_bloque_logico = string_from_format("%s/%s", ruta_logical_blocks, entry->d_name);
 
-            // Obtener inode con stat
-            struct stat info_log;
-            stat(bloque_log->ruta_bloque_logico, &info_log);
-            bloque_log->inode_fisico = info_log.st_ino;
+            struct stat info_logico;
+            if (stat(bloque->ruta_bloque_logico, &info_logico) == 0) {
+                // Buscar qué bloque físico tiene el mismo inode
+                DIR* dir_phys = opendir(string_from_format("%s/physical_blocks", ruta_storage));
+                struct dirent* entry_phys;
 
-            // Buscar bloque físico asociado comparando inode
-            DIR* dir_storage = opendir(".");  // Asumimos storage en cwd, podés cambiarlo
-            struct dirent* file;
-            bloque_log->ruta_bloque_fisico = strdup("Desconocido");
-            if (dir_storage) {
-                struct stat info_fis;
-                while ((file = readdir(dir_storage)) != NULL) {
-                    if (strstr(file->d_name, ".dat") == NULL) continue;
-                    stat(file->d_name, &info_fis);
-                    if (info_fis.st_ino == info_log.st_ino) {
-                        bloque_log->ruta_bloque_fisico = strdup(file->d_name);
-                        break;
+                while ((entry_phys = readdir(dir_phys)) != NULL) {
+                    if (entry_phys->d_type == DT_REG && string_ends_with(entry_phys->d_name, ".dat")) {
+                        char* ruta_bloque_fisico = string_from_format("%s/physical_blocks/%s", ruta_storage, entry_phys->d_name);
+                        struct stat info_fisico;
+
+                        if (stat(ruta_bloque_fisico, &info_fisico) == 0) {
+                            if (info_fisico.st_ino == info_logico.st_ino) {
+                                bloque->ruta_bloque_fisico = ruta_bloque_fisico;
+                                bloque->numero_bloque_fisico = atoi(entry_phys->d_name);
+                                break;
+                            }
+                        }
+                        free(ruta_bloque_fisico);
                     }
                 }
-                closedir(dir_storage);
+                closedir(dir_phys);
             }
 
-            list_add(tag->bloques_logicos, bloque_log);
+            list_add(tag->bloques_logicos, bloque);
+            tag->cantidad_bloques_logicos++;
         }
-        closedir(dir);
     }
 
-    tag->cantidad_bloques_logicos = list_size(tag->bloques_logicos);
+    closedir(dir);
+    free(ruta_logical_blocks);
 
-    config_destroy(metadata);
-    string_array_destroy(bloques_array);
     return tag;
 }
 
@@ -246,6 +223,16 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int
     char ruta_bloque_fisico[1024];
     snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico), "%s/block0000.dat", ruta_physical_blocks);
 
+    // Crear el directorio logical_blocks si no existe
+    struct stat st = {0};
+    if (stat(ruta_logical_blocks, &st) == -1) {
+        if (mkdir(ruta_logical_blocks, 0777) != 0) {
+            fprintf(stderr, "Error creando directorio %s: %s\n", ruta_logical_blocks, strerror(errno));
+         return;
+        } else {
+            printf("Directorio creado: %s\n", ruta_logical_blocks);
+         }
+    }
 
     // Crear los nuevos bloques lógicos
     for (int i = 0; i < cantidad_bloques_a_generar; i++) {
@@ -269,4 +256,11 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int
     free(ruta_base);
     free(ruta_physical_blocks);
     free(ruta_logical_blocks);
+}
+
+
+void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag, int cantidad_bloques_logicos_tag){
+
+    return;
+
 }

@@ -57,6 +57,8 @@ t_archivo* deserializar_archivo(t_buffer* buffer,int* id_query);
 
 
 void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_tag,int socket_worker,int* id_query);
-void deserializar_truncado_archivo(int* tamanio,char** nombre_file,char** nombre_tag,t_buffer* buffer,int* id_query);
+
+
+void recibir_operacion_tag(char** nombre_file_origen,char** nombre_tag_origen,char** nombre_file_destino,char** nombre_tag_destino,int* id_query,int conexion_worker);
 
 #endif
