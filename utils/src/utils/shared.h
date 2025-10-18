@@ -45,7 +45,9 @@ typedef enum {
     TAG_YA_EXISTE_EN_ARCHIVO = 19,  //Error al generar un tag nuevo que ya existe en nombre de File enviado
     ARCHIVO_NO_EXISTENTE = 20, //No existe el nombre del File enviado desde Worker para operar sobre el file
     TAG_NO_EXISTENTE = 21, //No existe el nombre del tag enviado desde Worker para operar sobre el TAG
-    FILE_TAG_EN_ESTADO_COMMITED_NO_PUEDE_MODIFICARSE //No se puede hacer ninguna operacion de modificacion/escritura sobre un FILE:TAG en estado COMMITED
+    FILE_TAG_EN_ESTADO_COMMITED_NO_PUEDE_MODIFICARSE = 22, //No se puede hacer ninguna operacion de modificacion/escritura sobre un FILE:TAG en estado COMMITED,
+    OK_OPERACION = 23,
+    READ_COMPLETADO = 24
 }op_code;
 
 typedef struct {

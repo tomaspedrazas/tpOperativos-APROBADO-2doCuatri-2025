@@ -169,6 +169,14 @@ void* manejar_worker(void *arg) {
 
                         break;
 
+                    case 6:
+
+                        resultado_sobre_crear_archivo = OK_OPERACION;
+
+                        send(socket_worker,&resultado_sobre_crear_archivo,sizeof(op_code),MSG_WAITALL);
+
+                        break;
+
 
                     default:
 
@@ -240,10 +248,21 @@ void* manejar_worker(void *arg) {
 
                     break;
 
+                case 15:
+
+                    resultado_operacion_truncado = OK_OPERACION;
+
+                    send(socket_worker,&resultado_operacion_truncado,sizeof(op_code),0);
+
+                    break;
+
+
                 default:
 
                     break;
                 }
+
+             break;
 
             case TAG_FILE:
 
@@ -256,8 +275,140 @@ void* manejar_worker(void *arg) {
                 char* nombre_file_destino;
                 char* nombre_tag_destino;
 
+                recibir_operacion_tag(&nombre_file_origen,&nombre_tag_origen,&nombre_file_destino,&nombre_tag_destino,&query_id,socket_worker);
+
+                log_info(logger,"Se recibio de la query %d, la operacion TAG con el nombre FILE:TAG ORIGEN %s:%s y el FILE_TAG DESTINO %s:%s",query_id,nombre_file_origen,nombre_tag_origen,nombre_file_destino,nombre_tag_destino);
+
+                    if(strcmp(nombre_file_origen,nombre_file_destino) != 0){
+
+                        log_error(logger,"El nombre de los Files ORIGEN y DESTINO no coinciden");
+                        break;
+
+                    }
+                    
+
+                char* ruta_file_origen = string_duplicate(ruta_archivo_files);
+
+                string_append(&ruta_file_origen,"/");
+                string_append(&ruta_file_origen,nombre_file_origen);
+                log_info(logger,"La ruta a buscar el file es %s",ruta_file_origen);
+
+                char* ruta_tag_origen = string_duplicate(ruta_file_origen);
+
+                string_append(&ruta_tag_origen,"/");
+                string_append(&ruta_tag_origen,nombre_tag_origen);
+                log_info(logger,"La ruta a buscar el tag es %s",ruta_tag_origen);
+
+                pthread_mutex_lock(&mutex_filesystem);
+                int operacion_tag = taggear_archivo(ruta_file_origen,ruta_tag_origen,nombre_file_destino,nombre_tag_destino);
+                pthread_mutex_unlock(&mutex_filesystem);
+
+                switch(operacion_tag)
+                {
+
+                    op_code resultado_operacion_tag;
+
+                 case 2:
+
+                    resultado_operacion_tag = ARCHIVO_NO_EXISTENTE;
+                    
+                    send(socket_worker,&resultado_operacion_tag,sizeof(op_code),0);
+
+                    break;
+
+                case 3:
+
+                    resultado_operacion_tag = TAG_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_tag,sizeof(op_code),0);
+
+                    break;
+
+                default:
+
+                    break;
+
+                }       
+                
 
             break;
+
+            case READ_FILE:
+
+                log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
+
+                char* nombre_file_a_leer;
+
+                char* nombre_tag_a_leer;
+
+                int numero_bloque_logico;
+
+                recibir_operacion_read(&nombre_file_a_leer,&nombre_tag_a_leer,&numero_bloque_logico,&query_id,socket_worker);
+
+                log_info(logger,"Se recibe desde la Query: %d,con el nombre FILE:TAG %s:%s y el numero bloque logico a leer: %d",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
+
+                char* ruta_file_a_leer = string_duplicate(ruta_archivo_files);
+                string_append(&ruta_file_a_leer,"/");
+                string_append(&ruta_file_a_leer,nombre_file_a_leer);
+                log_info(logger,"La ruta del FILE a leer es %s",nombre_file_a_leer);
+
+                char* ruta_tag_a_leer = string_duplicate(ruta_file_a_leer);
+                string_append(&ruta_tag_a_leer,"/");
+                string_append(&ruta_tag_a_leer,nombre_tag_a_leer);
+                char* contenido_a_leer = string_new();
+
+                pthread_mutex_lock(&mutex_filesystem);
+                int operacion_read = read_bloque_logico_archivo(ruta_file_a_leer,ruta_tag_a_leer,numero_bloque_logico,&contenido_a_leer);
+                pthread_mutex_unlock(&mutex_filesystem);
+
+                switch(operacion_read)
+                {
+
+                    op_code resultado_operacion_read;
+
+                    case 2:
+
+                    resultado_operacion_read = ARCHIVO_NO_EXISTENTE;
+                    
+                    send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
+
+                    break;
+
+                    case 3:
+
+                    resultado_operacion_read = TAG_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
+
+                    break;
+
+                    case 16:
+
+                    t_paquete* paquete_read = crear_paquete(READ_COMPLETADO);
+
+                    int len_contenido_read = strlen(contenido_a_leer);
+
+                    agregar_a_paquete(paquete_read,&len_contenido_read,sizeof(int));
+                    agregar_a_paquete(paquete_read,contenido_a_leer,len_contenido_read);
+
+                    enviar_paquete(paquete_read,socket_worker);
+
+                    log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
+
+                    free(contenido_a_leer);
+                    free(ruta_file_a_leer);
+                    free(ruta_tag_a_leer);
+
+                    break;
+
+                    default:
+
+                    break;
+
+                }
+
+
+                break;
 
          default: 
 
@@ -513,8 +664,129 @@ void recibir_operacion_tag(char** nombre_file_origen,char** nombre_tag_origen,ch
         return;
     }
 
-    log_info(logger,"Recibe los bytes del buffer del paquete al recibir TRUNCATE");
+    log_info(logger,"Recibe los bytes del buffer del paquete al recibir TAG");
 
-    //Deserializar TAG
+     void* stream = paquete->buffer->stream;
+     int offset = 0;
+
+     int nombre_archivo_origen_len;
+     memcpy(&nombre_archivo_origen_len, stream + offset,sizeof(int));
+     offset += sizeof(int);
+
+     char* nombre_file_origen_a_recibir = malloc(nombre_archivo_origen_len + 1);
+     memcpy(nombre_file_origen_a_recibir, stream + offset,nombre_archivo_origen_len);
+     offset += nombre_archivo_origen_len;
+
+     int nombre_tag_origen_len;
+     memcpy(&nombre_tag_origen_len, stream + offset,sizeof(int));
+     offset += sizeof(int);
+
+     char* nombre_tag_origen_a_recibir = malloc(nombre_tag_origen_len + 1);
+     memcpy(nombre_tag_origen_a_recibir, stream + offset,nombre_tag_origen_len);
+     offset += nombre_tag_origen_len;
+
+     int nombre_archivo_destino_len;
+     memcpy(&nombre_archivo_destino_len, stream + offset,sizeof(int));
+     offset += sizeof(int);
+
+     char* nombre_file_destino_a_recibir = malloc(nombre_archivo_destino_len + 1);
+     memcpy(nombre_file_destino_a_recibir, stream + offset,nombre_archivo_destino_len);
+     offset += nombre_archivo_destino_len;
+
+     int nombre_tag_destino_len;
+     memcpy(&nombre_tag_destino_len, stream + offset,sizeof(int));
+     offset += sizeof(int);
+
+     char* nombre_tag_destino_a_recibir = malloc(nombre_tag_destino_len + 1);
+     memcpy(nombre_tag_destino_a_recibir, stream + offset,nombre_tag_destino_len);
+     offset += nombre_tag_destino_len;
+
+     memcpy(id_query,stream + offset,sizeof(int));
+     offset += sizeof(int);
+
+
+
+     *nombre_file_origen = string_duplicate(nombre_file_origen_a_recibir);
+     *nombre_tag_origen = string_duplicate(nombre_tag_origen_a_recibir);
+
+     *nombre_file_destino = string_duplicate(nombre_file_destino_a_recibir);
+     *nombre_tag_destino = string_duplicate(nombre_tag_destino_a_recibir);
+
+
+}
+
+void recibir_operacion_read(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* numero_bloque_logico,int* query_id,int conexion_worker){
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    
+    if (!paquete) {
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        return;
+    }
+    paquete->codigo_operacion = READ_FILE;
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        log_error(logger, "Fallo al reservar memoria para buffer.");
+        free(paquete);
+        return;
+    }
+
+    size_t size_tmp = 0;
+    int size_recv = recv(conexion_worker, &size_tmp, sizeof(size_t), MSG_WAITALL);
+    paquete->buffer->size = size_tmp;
+    if (size_recv <= 0) {
+        log_error(logger, "[STORAGE] Error al recibir tamaño del buffer");
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    log_info(logger, "[STORAGE] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    if (!paquete->buffer->stream) {
+        log_error(logger, "[STORAGE] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    int bytes_stream = recv(conexion_worker, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (bytes_stream <= 0) {
+        log_error(logger, "[STORAGE] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    log_info(logger,"Recibe los bytes del buffer del paquete al recibir READ");
+
+    void* stream = paquete->buffer->stream;
+    int offset = 0;
+
+    int nombre_archivo_len;
+    memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    char* nombre_archivo = malloc(nombre_archivo_len + 1);;
+    memcpy(&nombre_archivo, stream + offset,nombre_archivo_len);
+    offset += sizeof(nombre_archivo_len);
+
+    int nombre_tag_len;
+    memcpy(&nombre_tag_len, stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    char* nombre_tag = malloc(nombre_tag_len + 1);
+    memcpy(&nombre_tag, stream + offset,nombre_tag_len);
+    offset += sizeof(nombre_tag_len);
+
+    memcpy(query_id,stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    *nombre_file_a_leer = string_duplicate(nombre_archivo);
+
+    *nombre_tag_a_leer = string_duplicate(nombre_tag);
 
 }

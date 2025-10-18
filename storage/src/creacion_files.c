@@ -340,6 +340,7 @@ int crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retar
     printf("Se creo el tag %s \n", tag_a_crear->nombre_tag);
 
     log_info(logger,"##<%d> - File Creado <%s>:<%s>",id_query,archivo->nombre,tag_a_crear->nombre_tag);
+    log_info(logger,"##<%d> - Tag creado <%s>:<%s>",id_query,archivo->nombre,tag_a_crear->nombre_tag);
 
     return 6;
 }

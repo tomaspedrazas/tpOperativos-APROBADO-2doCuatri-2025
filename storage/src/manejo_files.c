@@ -31,6 +31,10 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
         
     }
 
+    char* ruta_metadata_config = string_duplicate(nombre_tag_a_buscar);
+
+    string_append(&ruta_metadata_config,"/metadata.config");
+
     t_tag* tag_a_leer = malloc(sizeof(t_tag));
 
     tag_a_leer = leer_metadata_tag(nombre_tag_a_buscar,ruta_storage);
@@ -54,6 +58,9 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
         generar_bloques_logicos(cant_bloques_logicos_a_generar,nombre_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos);
 
         log_info(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
+
+        actualizar_tamanio_metadata(ruta_metadata_config,(size_t) diferencia_tamanio);
+
     }
 
     //Caso que el tamanio leido del metadata.config sea mayor que el tamanio a truncar(Se achica el tag)
@@ -264,3 +271,178 @@ void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag, int 
     return;
 
 }
+
+
+void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio) {
+    FILE* archivo = fopen(ruta_metadata, "r");
+    if (archivo == NULL) {
+        perror("No se pudo abrir el archivo metadata.config para lectura");
+        return;
+    }
+
+    // Leemos todas las líneas y las guardamos en memoria
+    char** lineas = NULL;
+    int cantidad_lineas = 0;
+    char buffer[256];
+
+    while (fgets(buffer, sizeof(buffer), archivo)) {
+    char* linea_tmp = strdup(buffer);  // copiamos la línea del buffer
+    string_trim(&linea_tmp);           // ahora sí, podemos modificarla
+
+    lineas = realloc(lineas, sizeof(char*) * (cantidad_lineas + 1));
+    lineas[cantidad_lineas] = linea_tmp;  // guardamos directamente la línea ya trimmeada
+    cantidad_lineas++;
+    }
+
+    fclose(archivo);
+
+    // Buscamos la línea TAMAÑO= y la reemplazamos
+    for (int i = 0; i < cantidad_lineas; i++) {
+        if (string_starts_with(lineas[i], "TAMAÑO=")) {
+            free(lineas[i]);
+            char nuevo_valor[64];
+            sprintf(nuevo_valor, "TAMAÑO=%zu", nuevo_tamanio);
+            lineas[i] = strdup(nuevo_valor);
+            break;
+        }
+    }
+
+    // Escribimos todo de nuevo al archivo
+    archivo = fopen(ruta_metadata, "w");
+    if (archivo == NULL) {
+        perror("No se pudo abrir el archivo metadata.config para escritura");
+        // liberar memoria antes de salir
+        for (int i = 0; i < cantidad_lineas; i++) free(lineas[i]);
+        free(lineas);
+        return;
+    }
+
+    for (int i = 0; i < cantidad_lineas; i++) {
+        fprintf(archivo, "%s\n", lineas[i]);
+        free(lineas[i]);
+    }
+
+    free(lineas);
+    fclose(archivo);
+}
+
+
+int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_file_destino,char* tag_file_destino){
+
+    if(!existe_directorio(ruta_file_origen)){
+
+        log_error(logger,"No existe el directorio del file enviado %s",ruta_file_origen);
+
+        return 2;
+
+    }
+
+    if(!existe_directorio(ruta_tag_origen)){
+
+        log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_origen);
+        return 3;
+        
+    }
+
+    return 4;  
+
+}
+
+
+int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer){
+
+    if(!existe_directorio(ruta_file_a_leer)){
+
+        log_error(logger,"No existe el directorio del file enviado %s",ruta_file_a_leer);
+
+        return 2;
+
+    }
+
+    if(!existe_directorio(ruta_tag_a_leer)){
+
+        log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_a_leer);
+        return 3;
+        
+    }
+
+    char* bloque_logico_nombre = nombre_bloque_logico(numero_bloque_logico);
+
+    char* ruta_a_leer_bloque_logico = string_duplicate(ruta_tag_a_leer);
+    string_append(&ruta_a_leer_bloque_logico,"/");
+    string_append(&ruta_a_leer_bloque_logico,"logical_blocks");
+    string_append(&ruta_a_leer_bloque_logico,"/");
+    string_append(&ruta_a_leer_bloque_logico,bloque_logico_nombre);
+
+    log_info(logger,"Se debe retornar el contenido del bloque logico %d que se buscara en la ruta %s",numero_bloque_logico,ruta_a_leer_bloque_logico);
+
+    *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico);
+
+    if (contenido_a_leer != NULL) {
+    printf("Contenido del bloque:\n%s\n", *contenido_a_leer);
+    free(contenido_a_leer);
+    free(ruta_a_leer_bloque_logico);
+    return 16;
+    }
+
+    return 25;
+
+}
+
+
+char* nombre_bloque_logico(int numero_bloque) {
+    // Reservamos memoria para el nombre: 6 dígitos + ".dat" + '\0' = 11 bytes
+    char* nombre = malloc(11);
+    if (nombre == NULL) {
+        perror("Error al reservar memoria para el nombre del bloque");
+        return NULL;
+    }
+
+    // Formateamos con ceros a la izquierda
+    sprintf(nombre, "%06d.dat", numero_bloque);
+
+    return nombre; // El caller debe hacer free(nombre)
+}
+
+
+char* leer_bloque_logico(char* ruta_bloque_logico) {
+    char ruta_real[PATH_MAX];
+
+    // Obtener la ruta real del archivo al que apunta el hard link
+    if (realpath(ruta_bloque_logico, ruta_real) == NULL) {
+        perror("Error al resolver la ruta real del bloque lógico");
+        return NULL;
+    }
+
+    FILE* archivo = fopen(ruta_real, "r");
+    if (!archivo) {
+        perror("No se pudo abrir el bloque físico referenciado");
+        return NULL;
+    }
+
+    // Determinar tamaño del archivo
+    fseek(archivo, 0, SEEK_END);
+    long tamanio = ftell(archivo);
+    rewind(archivo);
+
+    if (tamanio <= 0) {
+        fclose(archivo);
+        return strdup(""); // Bloque vacío
+    }
+
+    // Reservar memoria para leer el contenido
+    char* contenido = malloc(tamanio + 1);
+    if (!contenido) {
+        perror("Error al reservar memoria para leer el bloque");
+        fclose(archivo);
+        return NULL;
+    }
+
+    // Leer contenido completo
+    fread(contenido, 1, tamanio, archivo);
+    contenido[tamanio] = '\0';
+
+    fclose(archivo);
+    return contenido; // ⚠️ El caller debe liberar con free(contenido)
+}
+
