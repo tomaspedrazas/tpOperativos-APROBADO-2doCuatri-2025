@@ -47,7 +47,8 @@ typedef enum {
     TAG_NO_EXISTENTE = 21, //No existe el nombre del tag enviado desde Worker para operar sobre el TAG
     FILE_TAG_EN_ESTADO_COMMITED_NO_PUEDE_MODIFICARSE = 22, //No se puede hacer ninguna operacion de modificacion/escritura sobre un FILE:TAG en estado COMMITED,
     OK_OPERACION = 23,
-    READ_COMPLETADO = 24
+    READ_COMPLETADO = 24,
+    DESALOJAR_QUERY = 25 //el master envia solicitud de desalojo al worker
 }op_code;
 
 typedef struct {

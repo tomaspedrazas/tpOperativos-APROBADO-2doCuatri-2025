@@ -298,6 +298,15 @@ while ((read = getline(&linea, &len, archivo)) != -1) {
     log_info(logger, "Se leyo la linea: %s", linea);
 
     procesar_instruccion(query, linea);
+
+    //verificacion de solicitud de desalojo
+    op_code op_desalojo_master = recibir_desalojo_master(conexion_master);
+    if(op_desalojo_master == DESALOJAR_QUERY){
+        log_info(logger, "## Query <%d>: Desalojada por pedido del Master", query->id_query);
+        t_paquete* paquete_end = crear_paquete(END_FILE);
+        enviar_paquete(paquete_end, conexion_master);
+        eliminar_paquete(paquete_end);
+    }
 }
 
 // liberar el buffer que getline reservó
@@ -508,7 +517,6 @@ void procesar_instruccion(t_query *query, char *linea){
         break;
     }
     case END:{
-
         t_paquete* paquete_end = crear_paquete(END_FILE);
         enviar_paquete(paquete_end, conexion_master);
         eliminar_paquete(paquete_end);
@@ -573,7 +581,6 @@ t_instruccion* generar_instruccion(char* linea){
     return instruccion;
 }
 
-
 tipo_instruccion convert_a_enum_tipo_instruccion(char *cadena_tipo){
 
     if (strcmp(cadena_tipo, "CREATE") == 0) return CREATE;
@@ -637,4 +644,25 @@ void destruir_instruccion(t_instruccion* instr) {
     if (instr->valor2) free(instr->valor2);
     if (instr->valor3) free(instr->valor3);
     free(instr);
+}
+
+op_code recibir_desalojo_master(int conexion_master){
+    op_code cod_op;
+    int bytes = recv(conexion_master, &cod_op, sizeof(op_code), MSG_DONTWAIT);
+
+    if (bytes > 0) {
+        return cod_op;  // Llego algo
+    } else if (bytes == 0) {
+        // conexión cerrada
+        return 0;
+    } else {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            // No hay nada para leer
+            return -1;
+        } else {
+            perror("Error en recv");
+            return 0;
+        }
+    }
+
 }
