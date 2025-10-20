@@ -48,7 +48,9 @@ typedef enum {
     FILE_TAG_EN_ESTADO_COMMITED_NO_PUEDE_MODIFICARSE = 22, //No se puede hacer ninguna operacion de modificacion/escritura sobre un FILE:TAG en estado COMMITED,
     OK_OPERACION = 23,
     READ_COMPLETADO = 24,
-    DESALOJAR_QUERY = 25 //el master envia solicitud de desalojo al worker
+    DESALOJAR_QUERY = 25, //el master envia solicitud de desalojo al worker
+    BLOQUE_LOGICO_INEXISTENTE = 26 //No existe el bloque logico enviado por worker en FILE:TAG especificado
+
 }op_code;
 
 typedef struct {

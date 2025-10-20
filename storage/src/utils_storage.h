@@ -63,4 +63,6 @@ void recibir_operacion_tag(char** nombre_file_origen,char** nombre_tag_origen,ch
 
 void recibir_operacion_read(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* numero_bloque_logico,int* query_id,int socket_worker);
 
+void recibir_operacion_write(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* numero_bloque_logico,int* query_id,int socket_worker);
+
 #endif

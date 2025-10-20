@@ -82,6 +82,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
 
      free(tag_a_leer);
+     free(ruta_metadata_config);
 
      return 15;
 
@@ -349,7 +350,7 @@ int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_fi
 }
 
 
-int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer){
+int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero){
 
     if(!existe_directorio(ruta_file_a_leer)){
 
@@ -446,3 +447,117 @@ char* leer_bloque_logico(char* ruta_bloque_logico) {
     return contenido; // ⚠️ El caller debe liberar con free(contenido)
 }
 
+
+int escribir_bloque_logico_archivo(char* ruta_file_a_escribir,char* ruta_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage){
+
+    if(!existe_directorio(ruta_file_a_escribir)){
+
+        log_error(logger,"No existe el directorio del file enviado %s",ruta_file_a_escribir);
+
+        return 2;
+
+    }
+
+    if(!existe_directorio(ruta_tag_a_escribir)){
+
+        log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_a_escribir);
+        return 3;
+        
+    }
+
+    char* ruta_metadata_config = string_duplicate(ruta_tag_a_escribir);
+    string_append(&ruta_metadata_config,"/metadata.config");
+
+    t_tag* tag_a_leer = malloc(sizeof(t_tag));
+
+    tag_a_leer = leer_metadata_tag(ruta_tag_a_escribir,ruta_storage);
+
+    if(tag_a_leer->estado == COMMITED){
+
+        log_error(logger,"No se puede escribir un File:Tag en estado COMMITED");
+        return 5;
+     } 
+
+     log_info(logger,"El FILE:TAG a escribir esta en estado WORK_IN_PROGRESS, se procede con la escritura del bloque logico %d",numero_bloque_logico_a_escribir);
+
+
+    if(tag_a_leer->estado == WORK_IN_PROGRESS){
+
+        char* bloque_logico_nombre = nombre_bloque_logico(numero_bloque_logico_a_escribir);
+
+        char* ruta_a_leer_bloque_logico = string_duplicate(ruta_tag_a_escribir);
+        string_append(&ruta_a_leer_bloque_logico,"/");
+        string_append(&ruta_a_leer_bloque_logico,"logical_blocks");
+        string_append(&ruta_a_leer_bloque_logico,"/");
+        string_append(&ruta_a_leer_bloque_logico,bloque_logico_nombre);
+
+
+        if(!existe_directorio(ruta_a_leer_bloque_logico)){
+
+        log_error(logger,"No existe el bloque logico del tag enviado,el archivo que no existe es: %s",ruta_a_leer_bloque_logico);
+        return 4;
+        
+        }
+
+        char* ruta__bloque_fisico_cero = string_duplicate(ruta_storage);
+
+        string_append(&ruta__bloque_fisico_cero,"/physical_blocks");
+        string_append(&ruta__bloque_fisico_cero,"/block0000.dat");
+
+        
+        //Evaluo si el bloque logico se vincula a otro bloque fisico diferente a 0
+
+        if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == true){
+
+            // Se debe buscar nuevo bloque en bitmap para escribir 
+
+            printf("Desarrollar if, buscar bloque fisico nuevo para escribir y marcar en bitmap el bloque ocupado");
+
+        }
+
+        if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == false)
+
+            // Se debe escribir el bloque fisico en el mismo archivo de bloque fisico que apunta el bloque logico
+
+            printf("Desarrollar if, escribir en el mismo bloque fisico si hay espacio y marcar en bitmap el bloque ocupado");
+
+        } 
+
+
+
+
+
+    free(ruta_metadata_config);
+    free(tag_a_leer);
+
+
+    return 16;
+
+}
+
+
+
+bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const char* ruta_bloque_fisico_cero) {
+    struct stat info_logico;
+    struct stat info_fisico;
+
+    // Obtener información del bloque lógico
+    if (stat(ruta_bloque_logico, &info_logico) == -1) {
+        log_error(logger,"Error al obtener información del bloque lógico");
+        return false;
+    }
+
+    // Obtener información del bloque físico 0
+    if (stat(ruta_bloque_fisico_cero, &info_fisico) == -1) {
+        log_error(logger,"Error al obtener información del bloque físico 0");
+        return false;
+    }
+
+    // Comparar los inodos (inode number)
+    if (info_logico.st_ino == info_fisico.st_ino) {
+        // Apunta al mismo archivo que block00000.dat
+        return true;
+    } else {
+        return false;
+    }
+}
