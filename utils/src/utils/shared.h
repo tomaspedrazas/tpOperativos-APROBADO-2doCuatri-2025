@@ -49,7 +49,9 @@ typedef enum {
     OK_OPERACION = 23,
     READ_COMPLETADO = 24,
     DESALOJAR_QUERY = 25, //el master envia solicitud de desalojo al worker
-    BLOQUE_LOGICO_INEXISTENTE = 26 //No existe el bloque logico enviado por worker en FILE:TAG especificado
+    BLOQUE_LOGICO_INEXISTENTE = 26, //No existe el bloque logico enviado por worker en FILE:TAG especificado
+    SIN_BLOQUES_FISICOS_DISPONIBLES = 27, //Todos los bloques fisicos del Filesystem estan ocupados y referenciados por algun bloque logico
+    TAMANIO_BLOQUE_INSUFICIENTE = 28 // EL tamanio del bloque es mas chico que el contenido a escribir
 
 }op_code;
 

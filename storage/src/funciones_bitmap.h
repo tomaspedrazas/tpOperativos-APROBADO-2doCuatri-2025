@@ -7,8 +7,12 @@
 #include <sys/mman.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <fcntl.h>
 #include <commons/bitarray.h>
+#include <utils/shared.h>
 
 void marcar_bloque_ocupado(const char* ruta_bitmap, int bloque_num,int cantidad_bloques);
+
+int obtener_primer_bloque_libre(const char* ruta_bitmap, int cantidad_bloques);
 
 #endif

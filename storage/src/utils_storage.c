@@ -343,21 +343,23 @@ void* manejar_worker(void *arg) {
 
                 int numero_bloque_logico_a_escribir;
 
-                recibir_operacion_write(&nombre_file_a_escribir,&nombre_tag_a_escribir,&numero_bloque_logico_a_escribir,&query_id,socket_worker);
+                char* contenido_a_escribir;
 
-                char* ruta_file_a_escribir = string_duplicate(ruta_archivo_files);
-                string_append(&ruta_file_a_escribir,"/");
-                string_append(&ruta_file_a_escribir,nombre_file_a_escribir);
-                log_info(logger,"La ruta del FILE a escribir es %s",ruta_file_a_escribir);
+                recibir_operacion_write(&nombre_file_a_escribir,&nombre_tag_a_escribir,&numero_bloque_logico_a_escribir,&query_id,socket_worker,&contenido_a_escribir);
 
-
-                char* ruta_tag_a_escribir = string_duplicate(ruta_file_a_escribir);
-                string_append(&ruta_tag_a_escribir,"/");
-                string_append(&ruta_tag_a_escribir,nombre_tag_a_escribir);
-                log_info(logger,"La ruta del TAG a escribir es %s",ruta_tag_a_escribir);
+                //char* ruta_file_a_escribir = string_duplicate(ruta_archivo_files);
+                //string_append(&ruta_file_a_escribir,"/");
+               // string_append(&ruta_file_a_escribir,nombre_file_a_escribir);
+                //log_info(logger,"La ruta del FILE a escribir es %s",ruta_file_a_escribir);
 
 
-                int operacion_write = escribir_bloque_logico_archivo(ruta_file_a_escribir,ruta_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje);
+                //char* ruta_tag_a_escribir = string_duplicate(ruta_file_a_escribir);
+               // string_append(&ruta_tag_a_escribir,"/");
+                //string_append(&ruta_tag_a_escribir,nombre_tag_a_escribir);
+                // log_info(logger,"La ruta del TAG a escribir es %s",ruta_tag_a_escribir);
+
+
+                int operacion_write = escribir_bloque_logico_archivo(nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje,ruta_archivo_bitmap,cantidad_bloques,query_id,contenido_a_escribir,block_size);
 
                 switch(operacion_write)
                 {
@@ -397,6 +399,27 @@ void* manejar_worker(void *arg) {
 
                         break;
 
+                    case 6:
+
+                        resultado_operacion_write = SIN_BLOQUES_FISICOS_DISPONIBLES;
+
+                        send(socket_worker,&resultado_operacion_write,sizeof(op_code),0);
+
+                        break;
+
+                    case 7: 
+
+                        log_info(logger,"Chequear error al abrir bitmap.bin en ruta: %s",ruta_archivo_bitmap);
+
+                        break;
+
+                    case 8:
+
+                        resultado_operacion_write = TAMANIO_BLOQUE_INSUFICIENTE;
+
+                        send(socket_worker,&resultado_operacion_write,sizeof(op_code),0);
+
+                        break;
 
                     default:
 
@@ -690,6 +713,9 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
 
     *nombre_tag = string_duplicate(nombre_tag_a_recibir);
 
+    free(nombre_file_a_recibir);
+    free(nombre_tag_a_recibir);
+
 
 }
 
@@ -788,6 +814,11 @@ void recibir_operacion_tag(char** nombre_file_origen,char** nombre_tag_origen,ch
      *nombre_file_destino = string_duplicate(nombre_file_destino_a_recibir);
      *nombre_tag_destino = string_duplicate(nombre_tag_destino_a_recibir);
 
+     free(nombre_file_origen_a_recibir);
+     free(nombre_tag_origen_a_recibir);
+     free(nombre_file_destino_a_recibir);
+     free(nombre_tag_destino_a_recibir);
+
 
 }
 
@@ -865,10 +896,14 @@ void recibir_operacion_read(char** nombre_file_a_leer,char** nombre_tag_a_leer,i
 
     *nombre_tag_a_leer = string_duplicate(nombre_tag);
 
+    free(nombre_archivo);
+
+    free(nombre_tag);
+
 }
 
 
-void recibir_operacion_write(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* numero_bloque_logico,int* query_id,int socket_worker){
+void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_escribir,int* numero_bloque_logico,int* query_id,int socket_worker,char** contenido_a_escribir){
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     
@@ -939,11 +974,24 @@ void recibir_operacion_write(char** nombre_file_a_leer,char** nombre_tag_a_leer,
     memcpy(&numero_bloque_logico,stream + offset,sizeof(int));
     offset += sizeof(int);
 
+    int contenido_len;
+    memcpy(&contenido_len,stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    char* contenido = malloc(contenido_len + 1);
+    memcpy(contenido,stream + offset,sizeof(contenido_len));
+    offset += sizeof(contenido_len);
+
     memcpy(&query_id,stream + offset,sizeof(int));
     offset += sizeof(int);
 
-    *nombre_file_a_leer = string_duplicate(nombre_archivo);
-    *nombre_tag_a_leer = string_duplicate(nombre_tag);
+    *nombre_file_a_escribir = string_duplicate(nombre_archivo);
+    *nombre_tag_a_escribir = string_duplicate(nombre_tag);
+    *contenido_a_escribir = string_duplicate(contenido);
+
+    free(nombre_archivo);
+    free(nombre_tag);
+    free(contenido);
 
 
 

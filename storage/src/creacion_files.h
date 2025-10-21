@@ -48,4 +48,6 @@ void crear_directorio_si_no_existe(const char* ruta);
 
 void generar_metadata_config_archivo_nuevo(const char* directorio, t_tag* tag);
 
+bool eliminar_hard_link(char* ruta_bloque_logico);
+
 #endif

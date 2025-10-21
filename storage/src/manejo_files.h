@@ -35,8 +35,12 @@ int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int 
 char* nombre_bloque_logico(int numero_bloque);
 char* leer_bloque_logico(char* ruta_bloque_logico);
 
-int escribir_bloque_logico_archivo(char* ruta_file_a_escribir,char* ruta_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage);
+int escribir_bloque_logico_archivo(char* ruta_file_a_escribir,char* ruta_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,char* ruta_bitmap,int cantidad_bloques,int query_id,char* contenido_a_escribir,int tamanio_bloque);
 bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const char* ruta_bloque_fisico_cero);
+char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque);
+void escribir_en_archivo(char* ruta,char* contenido);
+void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque);
+
 
 
 

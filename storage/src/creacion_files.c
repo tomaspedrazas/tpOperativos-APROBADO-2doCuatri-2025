@@ -388,3 +388,14 @@ if (!directorio || !tag) return;
 
 }
 
+bool eliminar_hard_link(char* ruta_bloque_logico) {
+    if (unlink(ruta_bloque_logico) == -1) {
+        log_error(logger,"Error al eliminar el hard link del bloque lógico");
+        return false;
+    }
+    return true;
+}
+
+
+
+
