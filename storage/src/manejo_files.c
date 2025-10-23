@@ -1,0 +1,733 @@
+#include <manejo_files.h>
+
+int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage){
+
+    if(tamanio_a_truncar < 0){
+
+        log_error(logger,"No se puede agrandar/achicar el archivo mas del tamanio maximo del mismo, el tamanio maximo del es: %d y el tamanio para truncar es: %d",tamanio_a_truncar,block_size);
+        return 1;
+     }
+
+     if(tamanio_a_truncar % block_size != 0){
+
+        log_error(logger,"El tamanio a truncar %d no es multiplo del tamanio recibido: %d",tamanio_a_truncar,block_size);
+        return 4;
+      } 
+
+
+
+    if(!existe_directorio(nombre_file_a_buscar)){
+
+        log_error(logger,"No existe el directorio del file enviado %s",nombre_file_a_buscar);
+
+        return 2;
+
+    }
+
+    if(!existe_directorio(nombre_tag_a_buscar)){
+
+        log_error(logger,"No existe el directorio del tag enviado %s",nombre_tag_a_buscar);
+        return 3;
+        
+    }
+
+    char* ruta_metadata_config = string_duplicate(nombre_tag_a_buscar);
+
+    string_append(&ruta_metadata_config,"/metadata.config");
+
+    t_tag* tag_a_leer = malloc(sizeof(t_tag));
+
+    tag_a_leer = leer_metadata_tag(nombre_tag_a_buscar,ruta_storage);
+
+    if(tag_a_leer->estado == COMMITED){
+
+        log_error(logger,"No se puede truncar un File:Tag en estado COMMITED");
+        return 5;
+     }   
+
+    log_info(logger,"Pasa las validaciones, falta desarrollar TRUNCATE");
+     // A desarrollar TRUNCATE
+
+    //Caso que el tamanio leido del metadata.config sea menor que el tamanio a truncar(Se agranda el tag)
+    if(tag_a_leer->tamanio < tamanio_a_truncar){
+
+        int diferencia_tamanio = tamanio_a_truncar - tag_a_leer->tamanio;
+
+        int cant_bloques_logicos_a_generar = diferencia_tamanio / block_size;
+
+        generar_bloques_logicos(cant_bloques_logicos_a_generar,nombre_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos);
+
+        log_info(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
+
+        actualizar_tamanio_metadata(ruta_metadata_config,(size_t) diferencia_tamanio);
+
+    }
+
+    //Caso que el tamanio leido del metadata.config sea mayor que el tamanio a truncar(Se achica el tag)
+    if(tag_a_leer->tamanio > tamanio_a_truncar){
+
+        int diferencia_tamanio = tag_a_leer->tamanio - tamanio_a_truncar;
+
+        int cant_bloques_logicos_a_eliminar = diferencia_tamanio / block_size;
+
+        eliminar_bloques_logicos(cant_bloques_logicos_a_eliminar,nombre_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos);
+    }
+
+    if(tag_a_leer->tamanio == tamanio_a_truncar){
+
+        return 18;
+
+
+    }
+
+
+     free(tag_a_leer);
+     free(ruta_metadata_config);
+
+     return 15;
+
+
+}
+
+
+
+t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage) {
+    // Crear estructura base
+    t_tag* tag = malloc(sizeof(t_tag));
+    tag->nombre_tag = string_duplicate(strrchr(ruta_tag, '/') + 1);
+    tag->bloques_logicos = list_create();
+    tag->bloques_fisicos_asociados = list_create();
+    tag->cantidad_bloques_logicos = 0;
+    tag->cantidad_bloques_fisicos = 0;
+
+    // ---- Leer metadata.config ----
+    char* ruta_metadata = string_from_format("%s/metadata.config", ruta_tag);
+    FILE* archivo = fopen(ruta_metadata, "r");
+    if (!archivo) {
+        perror("Error abriendo metadata.config");
+        free(tag);
+        free(ruta_metadata);
+        return NULL;
+    }
+
+    char linea[256];
+    while (fgets(linea, sizeof(linea), archivo)) {
+        if (string_starts_with(linea, "TAMAÑO=")) {
+            tag->tamanio = atoi(linea + 7);
+        } else if (string_starts_with(linea, "BLOCKS=")) {
+             char* lista_bloques = string_substring_from(linea, 7);
+             string_trim(&lista_bloques);    
+
+              // Sacamos los corchetes [ ]
+            if (lista_bloques[0] == '[')
+                memmove(lista_bloques, lista_bloques + 1, strlen(lista_bloques)); // corre 1 carácter a la izquierda
+            if (lista_bloques[strlen(lista_bloques) - 1] == ']')
+                lista_bloques[strlen(lista_bloques) - 1] = '\0';
+            
+             char** bloques = string_split(lista_bloques, ",");
+
+            for (int i = 0; bloques[i] != NULL; i++) {
+                int nro_bloque = atoi(bloques[i]);
+                list_add(tag->bloques_fisicos_asociados, (void*)(intptr_t)nro_bloque);
+                tag->cantidad_bloques_fisicos++;
+                }
+
+            string_array_destroy(bloques);
+            free(lista_bloques);
+        } else if (string_starts_with(linea, "ESTADO=")) {
+            char* estado_str = string_substring_from(linea, 7);
+            string_trim(&estado_str);
+
+            if (string_equals_ignore_case(estado_str, "WORK_IN_PROGRESS"))
+                tag->estado = WORK_IN_PROGRESS;
+            else if (string_equals_ignore_case(estado_str, "COMMITED"))
+                tag->estado = COMMITED;
+            else
+                tag->estado = ERROR;
+
+            free(estado_str);
+        }
+    }
+    fclose(archivo);
+    free(ruta_metadata);
+
+    // ---- Buscar bloques lógicos ----
+    char* ruta_logical_blocks = string_from_format("%s/logical_blocks", ruta_tag);
+    DIR* dir = opendir(ruta_logical_blocks);
+    if (!dir) {
+        perror("Error abriendo logical_blocks");
+        free(ruta_logical_blocks);
+        return tag;
+    }
+
+    struct dirent* entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_type == DT_REG && string_ends_with(entry->d_name, ".dat")) {
+            t_bloque_logico* bloque = malloc(sizeof(t_bloque_logico));
+
+            bloque->ruta_bloque_logico = string_from_format("%s/%s", ruta_logical_blocks, entry->d_name);
+
+            struct stat info_logico;
+            if (stat(bloque->ruta_bloque_logico, &info_logico) == 0) {
+                // Buscar qué bloque físico tiene el mismo inode
+                DIR* dir_phys = opendir(string_from_format("%s/physical_blocks", ruta_storage));
+                struct dirent* entry_phys;
+
+                while ((entry_phys = readdir(dir_phys)) != NULL) {
+                    if (entry_phys->d_type == DT_REG && string_ends_with(entry_phys->d_name, ".dat")) {
+                        char* ruta_bloque_fisico = string_from_format("%s/physical_blocks/%s", ruta_storage, entry_phys->d_name);
+                        struct stat info_fisico;
+
+                        if (stat(ruta_bloque_fisico, &info_fisico) == 0) {
+                            if (info_fisico.st_ino == info_logico.st_ino) {
+                                bloque->ruta_bloque_fisico = ruta_bloque_fisico;
+                                bloque->numero_bloque_fisico = atoi(entry_phys->d_name);
+                                break;
+                            }
+                        }
+                        free(ruta_bloque_fisico);
+                    }
+                }
+                closedir(dir_phys);
+            }
+
+            list_add(tag->bloques_logicos, bloque);
+            tag->cantidad_bloques_logicos++;
+        }
+    }
+
+    closedir(dir);
+    free(ruta_logical_blocks);
+
+    return tag;
+}
+
+void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int cantidad_bloques_logicos_tag) {
+
+
+    size_t len_logical = strlen(ruta_tag) + strlen("/logical_blocks") + 1;
+    char* ruta_logical_blocks = malloc(len_logical);
+    snprintf(ruta_logical_blocks, len_logical, "%s/logical_blocks", ruta_tag);
+
+    // Buscar el directorio "files" dentro de la ruta del tag
+    char* pos_files = strstr(ruta_tag, "/files/");
+    if (pos_files == NULL) {
+        fprintf(stderr, "No se encontró el directorio 'files' en la ruta: %s\n", ruta_tag);
+        return;
+    }
+
+    // Construir la ruta base (hasta antes de /files/)
+    size_t len_base = pos_files - ruta_tag;
+    char* ruta_base = malloc(len_base + 1); // +1 para '\0'
+    if (!ruta_base) { perror("malloc"); exit(1); }
+    strncpy(ruta_base, ruta_tag, len_base);
+    ruta_base[len_base] = '\0';
+
+    size_t len = strlen(ruta_base) + strlen("/physical_blocks") + 1;
+    char *ruta_physical_blocks = malloc(len);
+    snprintf(ruta_physical_blocks, len, "%s/physical_blocks", ruta_base);
+
+    // Ruta completa del bloque físico al que se hará hard link
+    char ruta_bloque_fisico[1024];
+    snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico), "%s/block0000.dat", ruta_physical_blocks);
+
+    // Crear el directorio logical_blocks si no existe
+    struct stat st = {0};
+    if (stat(ruta_logical_blocks, &st) == -1) {
+        if (mkdir(ruta_logical_blocks, 0777) != 0) {
+            fprintf(stderr, "Error creando directorio %s: %s\n", ruta_logical_blocks, strerror(errno));
+         return;
+        } else {
+            printf("Directorio creado: %s\n", ruta_logical_blocks);
+         }
+    }
+
+    // Crear los nuevos bloques lógicos
+    for (int i = 0; i < cantidad_bloques_a_generar; i++) {
+        char nombre_bloque[32];
+        snprintf(nombre_bloque, sizeof(nombre_bloque), "%06d.dat", cantidad_bloques_logicos_tag + i);
+
+        char ruta_bloque_logico[1024];
+        snprintf(ruta_bloque_logico, sizeof(ruta_bloque_logico), "%s/%s", ruta_logical_blocks, nombre_bloque);
+
+        // Crear el hard link
+
+        log_info(logger,"La ruta del bloque logico es: %s y la ruta del bloque fisico a apuntar es: %s",ruta_bloque_logico,ruta_bloque_fisico);
+
+        if (link(ruta_bloque_fisico, ruta_bloque_logico) != 0) {
+            log_error(logger,"Error creando hard link %s: %s\n", ruta_bloque_logico, strerror(errno));
+        } else {
+            printf("Hard link creado: %s -> %s\n", ruta_bloque_logico, ruta_bloque_fisico);
+        }
+    }
+
+    free(ruta_base);
+    free(ruta_physical_blocks);
+    free(ruta_logical_blocks);
+}
+
+
+void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag, int cantidad_bloques_logicos_tag){
+
+    return;
+
+}
+
+
+void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio) {
+    FILE* archivo = fopen(ruta_metadata, "r");
+    if (archivo == NULL) {
+        perror("No se pudo abrir el archivo metadata.config para lectura");
+        return;
+    }
+
+    // Leemos todas las líneas y las guardamos en memoria
+    char** lineas = NULL;
+    int cantidad_lineas = 0;
+    char buffer[256];
+
+    while (fgets(buffer, sizeof(buffer), archivo)) {
+    char* linea_tmp = strdup(buffer);  // copiamos la línea del buffer
+    string_trim(&linea_tmp);           // ahora sí, podemos modificarla
+
+    lineas = realloc(lineas, sizeof(char*) * (cantidad_lineas + 1));
+    lineas[cantidad_lineas] = linea_tmp;  // guardamos directamente la línea ya trimmeada
+    cantidad_lineas++;
+    }
+
+    fclose(archivo);
+
+    // Buscamos la línea TAMAÑO= y la reemplazamos
+    for (int i = 0; i < cantidad_lineas; i++) {
+        if (string_starts_with(lineas[i], "TAMAÑO=")) {
+            free(lineas[i]);
+            char nuevo_valor[64];
+            sprintf(nuevo_valor, "TAMAÑO=%zu", nuevo_tamanio);
+            lineas[i] = strdup(nuevo_valor);
+            break;
+        }
+    }
+
+    // Escribimos todo de nuevo al archivo
+    archivo = fopen(ruta_metadata, "w");
+    if (archivo == NULL) {
+        perror("No se pudo abrir el archivo metadata.config para escritura");
+        // liberar memoria antes de salir
+        for (int i = 0; i < cantidad_lineas; i++) free(lineas[i]);
+        free(lineas);
+        return;
+    }
+
+    for (int i = 0; i < cantidad_lineas; i++) {
+        fprintf(archivo, "%s\n", lineas[i]);
+        free(lineas[i]);
+    }
+
+    free(lineas);
+    fclose(archivo);
+}
+
+
+int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_file_destino,char* tag_file_destino){
+
+    if(!existe_directorio(ruta_file_origen)){
+
+        log_error(logger,"No existe el directorio del file enviado %s",ruta_file_origen);
+
+        return 2;
+
+    }
+
+    if(!existe_directorio(ruta_tag_origen)){
+
+        log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_origen);
+        return 3;
+        
+    }
+
+    return 4;  
+
+}
+
+
+int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero){
+
+    if(!existe_directorio(ruta_file_a_leer)){
+
+        log_error(logger,"No existe el directorio del file enviado %s",ruta_file_a_leer);
+
+        return 2;
+
+    }
+
+    if(!existe_directorio(ruta_tag_a_leer)){
+
+        log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_a_leer);
+        return 3;
+        
+    }
+
+    char* bloque_logico_nombre = nombre_bloque_logico(numero_bloque_logico);
+
+    char* ruta_a_leer_bloque_logico = string_duplicate(ruta_tag_a_leer);
+    string_append(&ruta_a_leer_bloque_logico,"/");
+    string_append(&ruta_a_leer_bloque_logico,"logical_blocks");
+    string_append(&ruta_a_leer_bloque_logico,"/");
+    string_append(&ruta_a_leer_bloque_logico,bloque_logico_nombre);
+
+    log_info(logger,"Se debe retornar el contenido del bloque logico %d que se buscara en la ruta %s",numero_bloque_logico,ruta_a_leer_bloque_logico);
+
+    *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico);
+
+    if (contenido_a_leer != NULL) {
+    printf("Contenido del bloque:\n%s\n", *contenido_a_leer);
+    free(contenido_a_leer);
+    free(ruta_a_leer_bloque_logico);
+    return 16;
+    }
+
+    return 25;
+
+}
+
+
+char* nombre_bloque_logico(int numero_bloque) {
+    // Reservamos memoria para el nombre: 6 dígitos + ".dat" + '\0' = 11 bytes
+    char* nombre = malloc(11);
+    if (nombre == NULL) {
+        perror("Error al reservar memoria para el nombre del bloque");
+        return NULL;
+    }
+
+    // Formateamos con ceros a la izquierda
+    sprintf(nombre, "%06d.dat", numero_bloque);
+
+    return nombre; // El caller debe hacer free(nombre)
+}
+
+
+char* leer_bloque_logico(char* ruta_bloque_logico) {
+    char ruta_real[PATH_MAX];
+
+    // Obtener la ruta real del archivo al que apunta el hard link
+    if (realpath(ruta_bloque_logico, ruta_real) == NULL) {
+        perror("Error al resolver la ruta real del bloque lógico");
+        return NULL;
+    }
+
+    FILE* archivo = fopen(ruta_real, "r");
+    if (!archivo) {
+        perror("No se pudo abrir el bloque físico referenciado");
+        return NULL;
+    }
+
+    // Determinar tamaño del archivo
+    fseek(archivo, 0, SEEK_END);
+    long tamanio = ftell(archivo);
+    rewind(archivo);
+
+    if (tamanio <= 0) {
+        fclose(archivo);
+        return strdup(""); // Bloque vacío
+    }
+
+    // Reservar memoria para leer el contenido
+    char* contenido = malloc(tamanio + 1);
+    if (!contenido) {
+        perror("Error al reservar memoria para leer el bloque");
+        fclose(archivo);
+        return NULL;
+    }
+
+    // Leer contenido completo
+    fread(contenido, 1, tamanio, archivo);
+    contenido[tamanio] = '\0';
+
+    fclose(archivo);
+    return contenido; // ⚠️ El caller debe liberar con free(contenido)
+}
+
+
+int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,char* ruta_bitmap,int cantidad_bloques,int query_id,char* contenido_a_escribir,int tamanio_bloque){
+
+    char* ruta_file_a_escribir = string_duplicate(ruta_storage);
+    string_append(&ruta_file_a_escribir,"/files");
+    string_append(&ruta_file_a_escribir,"/");
+    string_append(&ruta_file_a_escribir,nombre_file_a_escribir);
+    log_info(logger,"La ruta del FILE a escribir es %s",ruta_file_a_escribir);
+
+    char* ruta_tag_a_escribir = string_duplicate(ruta_file_a_escribir);
+    string_append(&ruta_tag_a_escribir,"/");
+    string_append(&ruta_tag_a_escribir,nombre_tag_a_escribir);
+    log_info(logger,"La ruta del TAG a escribir es %s",ruta_tag_a_escribir);
+
+
+    if(!existe_directorio(ruta_file_a_escribir)){
+
+        log_error(logger,"No existe el directorio del file enviado %s",ruta_file_a_escribir);
+
+        return 2;
+
+    }
+
+    if(!existe_directorio(ruta_tag_a_escribir)){
+
+        log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_a_escribir);
+        return 3;
+        
+    }
+
+    int longitud_contenido = strlen(contenido_a_escribir);
+
+    if(longitud_contenido > tamanio_bloque){
+
+        log_error(logger,"El tamanio del bloque: %d es mas chico que el tamanio del contenido a escribir: %d",tamanio_bloque,longitud_contenido);
+
+        return 8;
+
+    }
+
+    char* ruta_metadata_config = string_duplicate(ruta_tag_a_escribir);
+    string_append(&ruta_metadata_config,"/metadata.config");
+
+    t_tag* tag_a_leer = malloc(sizeof(t_tag));
+
+    tag_a_leer = leer_metadata_tag(ruta_tag_a_escribir,ruta_storage);
+
+    if(tag_a_leer->estado == COMMITED){
+
+        log_error(logger,"No se puede escribir un File:Tag en estado COMMITED");
+        return 5;
+     } 
+
+     log_info(logger,"El FILE:TAG a escribir esta en estado WORK_IN_PROGRESS, se procede con la escritura del bloque logico %d",numero_bloque_logico_a_escribir);
+
+
+    if(tag_a_leer->estado == WORK_IN_PROGRESS){
+
+        char* bloque_logico_nombre = nombre_bloque_logico(numero_bloque_logico_a_escribir);
+
+        char* ruta_a_leer_bloque_logico = string_duplicate(ruta_tag_a_escribir);
+        string_append(&ruta_a_leer_bloque_logico,"/");
+        string_append(&ruta_a_leer_bloque_logico,"logical_blocks");
+        string_append(&ruta_a_leer_bloque_logico,"/");
+        string_append(&ruta_a_leer_bloque_logico,bloque_logico_nombre);
+
+
+        if(!existe_directorio(ruta_a_leer_bloque_logico)){
+
+        log_error(logger,"No existe el bloque logico del tag enviado,el archivo que no existe es: %s",ruta_a_leer_bloque_logico);
+        return 4;
+        
+        }
+
+
+        char* ruta__bloque_fisico_cero = string_duplicate(ruta_storage);
+
+        string_append(&ruta__bloque_fisico_cero,"/physical_blocks");
+        string_append(&ruta__bloque_fisico_cero,"/block0000.dat");
+
+        
+        //Evaluo si el bloque logico se vincula a otro bloque fisico diferente a 0
+
+        if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == true){
+
+            // Se debe buscar nuevo bloque en bitmap para escribir 
+
+            printf("Desarrollar if, buscar bloque fisico nuevo para escribir y marcar en bitmap el bloque ocupado");
+
+            int bloque_fisico = obtener_primer_bloque_libre(ruta_bitmap,cantidad_bloques);
+
+            if(bloque_fisico == -2){
+
+               return 6;
+
+             }
+
+             if(bloque_fisico == -1 || bloque_fisico == -3){
+
+                return 7;
+
+
+            }
+
+            if(bloque_fisico >= 0){
+
+            marcar_bloque_ocupado(ruta_bitmap,bloque_fisico,cantidad_bloques); // Se marca el bloque fisico ocupado en el bitmap
+
+            log_info(logger,"##<%d> - Bloque Físico Reservado - Número de Bloque: <%d>",query_id,bloque_fisico);
+            
+            char* ruta_bloque_fisico_a_escribir = string_new();
+
+            char* directorio_bloques_fisicos = string_duplicate(ruta_storage);
+            string_append(&directorio_bloques_fisicos,"/physical_blocks");
+
+            ruta_bloque_fisico_a_escribir = obtener_ruta_bloque_fisico(directorio_bloques_fisicos,bloque_fisico);
+
+            escribir_en_archivo(ruta_bloque_fisico_a_escribir,contenido_a_escribir);
+
+                if(eliminar_hard_link(ruta_a_leer_bloque_logico) == true){
+
+                    log_info(logger,"##<%d> - <%s>:<%s> Se eliminó el hard link del bloque lógico <%d> al bloque físico 0",query_id,nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir);
+                    
+                    crear_hard_link(ruta_a_leer_bloque_logico,ruta_bloque_fisico_a_escribir);
+
+                    log_info(logger,"##<%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",query_id,nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,bloque_fisico);
+
+                    agregar_bloque_a_metadata(ruta_metadata_config,bloque_fisico);
+
+                }
+
+            
+
+            free(ruta_bloque_fisico_a_escribir);
+
+
+          }
+
+        }
+
+        if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == false)
+
+            // Se debe escribir el bloque fisico en el mismo archivo de bloque fisico que apunta el bloque logico
+
+            printf("Desarrollar if, escribir en el mismo bloque fisico si hay espacio y marcar en bitmap el bloque ocupado");
+
+        } 
+
+
+
+
+
+    free(ruta_metadata_config);
+    free(tag_a_leer);
+
+
+    return 16;
+
+}
+
+
+
+bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const char* ruta_bloque_fisico_cero) {
+    struct stat info_logico;
+    struct stat info_fisico;
+
+    // Obtener información del bloque lógico
+    if (stat(ruta_bloque_logico, &info_logico) == -1) {
+        log_error(logger,"Error al obtener información del bloque lógico");
+        return false;
+    }
+
+    // Obtener información del bloque físico 0
+    if (stat(ruta_bloque_fisico_cero, &info_fisico) == -1) {
+        log_error(logger,"Error al obtener información del bloque físico 0");
+        return false;
+    }
+
+    // Comparar los inodos (inode number)
+    if (info_logico.st_ino == info_fisico.st_ino) {
+        // Apunta al mismo archivo que block00000.dat
+        return true;
+    } else {
+        return false;
+    }
+}
+
+
+
+char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque) {
+    // Aseguramos espacio suficiente: ruta + "/blockXXXX.dat" + terminador
+    char* ruta_completa = malloc(strlen(ruta_directorio) + 20);
+    if (ruta_completa == NULL) {
+        perror("Error al reservar memoria para la ruta del bloque físico");
+        return NULL;
+    }
+
+    // Armamos la ruta con formato de nombre fijo de 4 dígitos
+    sprintf(ruta_completa, "%s/block%04d.dat", ruta_directorio, numero_bloque);
+
+    return ruta_completa; // El caller debe hacer free() luego
+}
+
+
+void escribir_en_archivo(char* ruta,char* contenido) {
+    // Abrimos el archivo en modo "w" (escritura, sobreescribe si existe)
+    FILE* archivo = fopen(ruta, "w");
+    if (archivo == NULL) {
+        perror("Error al abrir el archivo para escritura");
+        return;
+    }
+
+    // Escribimos el contenido completo
+    if (fputs(contenido, archivo) == EOF) {
+        perror("Error al escribir en el archivo");
+        fclose(archivo);
+        return;
+    }
+
+    // Cerramos el archivo correctamente
+    fclose(archivo);
+}
+
+
+void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque) {
+    FILE* archivo = fopen(ruta_metadata, "r");
+    if (archivo == NULL) {
+        perror("No se pudo abrir metadata.config para lectura");
+        return;
+    }
+
+    // Leer todas las líneas
+    char** lineas = NULL;
+    int cantidad_lineas = 0;
+    char buffer[256];
+
+    while (fgets(buffer, sizeof(buffer), archivo)) {
+        buffer[strcspn(buffer, "\n")] = 0; // eliminar salto de línea
+        lineas = realloc(lineas, sizeof(char*) * (cantidad_lineas + 1));
+        lineas[cantidad_lineas] = strdup(buffer);
+        cantidad_lineas++;
+    }
+    fclose(archivo);
+
+    // Buscar la línea BLOCKS=
+    for (int i = 0; i < cantidad_lineas; i++) {
+        if (strncmp(lineas[i], "BLOCKS=", 7) == 0) {
+            char nueva_linea[512];
+            char* pos_cierre = strrchr(lineas[i], ']');
+
+            if (pos_cierre != NULL) {
+                *pos_cierre = '\0'; // corta antes del ]
+                // Verificamos si ya hay elementos dentro
+                if (lineas[i][strlen("BLOCKS=[")] != ']') {
+                    snprintf(nueva_linea, sizeof(nueva_linea), "%s,%d]", lineas[i], nuevo_bloque);
+                } else {
+                    snprintf(nueva_linea, sizeof(nueva_linea), "%s%d]", lineas[i], nuevo_bloque);
+                }
+                free(lineas[i]);
+                lineas[i] = strdup(nueva_linea);
+            }
+            break;
+        }
+    }
+
+    // Reescribir todo el archivo
+    archivo = fopen(ruta_metadata, "w");
+    if (archivo == NULL) {
+        perror("No se pudo abrir metadata.config para escritura");
+        for (int i = 0; i < cantidad_lineas; i++) free(lineas[i]);
+        free(lineas);
+        return;
+    }
+
+    for (int i = 0; i < cantidad_lineas; i++) {
+        fprintf(archivo, "%s\n", lineas[i]);
+        free(lineas[i]);
+    }
+
+    free(lineas);
+    fclose(archivo);
+
+    printf("Bloque físico %d agregado correctamente en %s\n", nuevo_bloque, ruta_metadata);
+}

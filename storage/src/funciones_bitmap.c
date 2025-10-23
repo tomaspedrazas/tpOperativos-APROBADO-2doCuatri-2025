@@ -38,3 +38,44 @@ void marcar_bloque_ocupado(const char* ruta_bitmap, int bloque_num,int cantidad_
 
     printf("Bloque %d marcado como OCUPADO (1)\n", bloque_num);
 }
+
+
+int obtener_primer_bloque_libre(const char* ruta_bitmap, int cantidad_bloques) {
+    int tamanio_bytes = (cantidad_bloques + 7) / 8;
+
+    int fd = open(ruta_bitmap, O_RDWR);
+    if (fd == -1) {
+        perror("Error abriendo el archivo bitmap");
+        return -1;
+    }
+
+    void* bitmap_mem = mmap(NULL, tamanio_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (bitmap_mem == MAP_FAILED) {
+        log_error(logger,"Error al mapear el archivo bitmap");
+        close(fd);
+        return -1;
+    }
+
+    t_bitarray* bitmap = bitarray_create_with_mode(bitmap_mem, tamanio_bytes, LSB_FIRST);
+    if (bitmap == NULL) {
+        log_error(logger,"Error creando el bitarray");
+        munmap(bitmap_mem, tamanio_bytes);
+        close(fd);
+        return -3;
+    }
+
+    int bloque_libre = -2;  // Valor por defecto si no se encuentra ningún bloque libre
+
+    for (int i = 0; i < cantidad_bloques; i++) {
+        if (!bitarray_test_bit(bitmap, i)) {  // 0 → libre
+            bloque_libre = i;
+            break;
+        }
+    }
+
+    bitarray_destroy(bitmap);
+    munmap(bitmap_mem, tamanio_bytes);
+    close(fd);
+
+    return bloque_libre; // -2 si no hay bloques libres, -1 si hubo error
+}

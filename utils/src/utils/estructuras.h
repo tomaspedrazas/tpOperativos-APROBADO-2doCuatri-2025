@@ -29,11 +29,19 @@ typedef struct {
 } t_archivo;
 
 typedef struct {
+    char* ruta_bloque_logico;   // ruta al .dat lógico
+    char* ruta_bloque_fisico;   // ruta al .dat físico (link destino)
+    int numero_bloque_fisico;         // número de inodo del bloque físico (para verificación)
+} t_bloque_logico;
+
+typedef struct {
     char* nombre_tag;
     t_estado_tag estado;
     size_t tamanio;
     t_list* bloques_fisicos_asociados;
-    int cantidad_bloques;
+    t_list* bloques_logicos; 
+    int cantidad_bloques_fisicos;
+    int cantidad_bloques_logicos; 
 } t_tag;
 
 

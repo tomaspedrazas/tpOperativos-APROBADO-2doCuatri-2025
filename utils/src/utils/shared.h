@@ -40,8 +40,19 @@ typedef enum {
     FLUSH_FILE = 14,
     DELETE_FILE = 15,
     END_FILE = 16,
-    FINALIZACION_QUERY = 17 //cuando un worker finaliza una query y le avisa al master
-    
+    FINALIZACION_QUERY = 17,  //cuando un worker finaliza una query y le avisa al master
+    ARCHIVO_YA_EXISTE_EN_STORAGE = 18, //Error de archivo ya existente al generar un archivo nuevo en STORAGE
+    TAG_YA_EXISTE_EN_ARCHIVO = 19,  //Error al generar un tag nuevo que ya existe en nombre de File enviado
+    ARCHIVO_NO_EXISTENTE = 20, //No existe el nombre del File enviado desde Worker para operar sobre el file
+    TAG_NO_EXISTENTE = 21, //No existe el nombre del tag enviado desde Worker para operar sobre el TAG
+    FILE_TAG_EN_ESTADO_COMMITED_NO_PUEDE_MODIFICARSE = 22, //No se puede hacer ninguna operacion de modificacion/escritura sobre un FILE:TAG en estado COMMITED,
+    OK_OPERACION = 23,
+    READ_COMPLETADO = 24,
+    DESALOJAR_QUERY = 25, //el master envia solicitud de desalojo al worker
+    BLOQUE_LOGICO_INEXISTENTE = 26, //No existe el bloque logico enviado por worker en FILE:TAG especificado
+    SIN_BLOQUES_FISICOS_DISPONIBLES = 27, //Todos los bloques fisicos del Filesystem estan ocupados y referenciados por algun bloque logico
+    TAMANIO_BLOQUE_INSUFICIENTE = 28 // EL tamanio del bloque es mas chico que el contenido a escribir
+
 }op_code;
 
 typedef struct {
