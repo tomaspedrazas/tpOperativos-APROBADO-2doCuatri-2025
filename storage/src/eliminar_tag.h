@@ -19,7 +19,10 @@
 #include <iniciar_filesystem.h>
 #include <funciones_bitmap.h>
 #include <semaforos_storage.h>
+#include <commit_tag.h>
 
-int eliminar_tag(const char* nombre_archivo, const char* nombre_tag, int id_query);
+int eliminar_tag(const char* nombre_archivo, const char* nombre_tag, int id_query,int retardo_operacion);
+void eliminar_hard_link_bloque(char* ruta_tag,int iterador);
+bool bloque_en_uso_por_otro_tag(int bloque_fisico);
 
 #endif

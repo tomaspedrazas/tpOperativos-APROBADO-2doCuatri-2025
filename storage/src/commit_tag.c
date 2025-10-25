@@ -1,6 +1,6 @@
 #include "commit_tag.h"
 
-int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query) {
+int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query,int retardo_operacion) {
     char ruta_tag[PATH_MAX];
     snprintf(ruta_tag, sizeof(ruta_tag), "%s/%s", nombre_archivo, nombre_tag);
 
@@ -12,8 +12,9 @@ int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query)
     pthread_mutex_lock(&mutex_filesystem);
     usleep(retardo_operacion * 1000);
 
-    char ruta_metadata[PATH_MAX];
-    snprintf(ruta_metadata, sizeof(ruta_metadata), "%s/metadata.config", ruta_tag);
+    char* ruta_metadata = malloc(strlen(ruta_tag) + strlen("/metadata.config") + 1);
+ 
+    sprintf(ruta_metadata, "%s/metadata.config", ruta_tag);
     t_config* metadata = config_create(ruta_metadata);
     if (!metadata) {
         pthread_mutex_unlock(&mutex_filesystem);
@@ -53,5 +54,66 @@ int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query)
     log_info(logger, "##<%d> - Commit realizado sobre <%s>:<%s> (COMMITED)",
              id_query, nombre_archivo, nombre_tag);
 
+
+    free(ruta_metadata);
+
     return 0;
+}
+
+
+int cantidad_bloques_necesarios(int tamanio){
+
+    //A DESAROLLAR
+
+
+    return 0;
+
+}
+
+int obtener_bloque_fisico_por_tag(char* ruta_tag,int iterador){
+
+    //A DESAROLLAR 
+
+    return 0;
+
+
+}
+
+char* calcular_md5_bloque(int bloque_fisico){
+
+    //A DESAROLLAR
+
+    return "A DESAROLLAR";
+
+
+}
+
+
+int buscar_bloque_por_md5(char* md5_nuevo){
+
+    //A DESAROLLAR
+
+    return 0;
+
+}
+
+
+void reemplazar_bloque_fisico(char* ruta_tag,int iterador,int bloque_existente){
+
+    //A DESAROLLAR
+
+    return;
+
+
+}
+
+void liberar_bloque_fisico(int bloque_fisico){
+
+    //A DESAROLLAR
+
+    return;
+
+
+
+
 }

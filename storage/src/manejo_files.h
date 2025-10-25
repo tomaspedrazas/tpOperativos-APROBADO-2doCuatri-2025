@@ -28,8 +28,6 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int c
 void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag, int cantidad_bloques_logicos_tag);
 void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio);
 
-int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_file_destino,char* tag_file_destino);
-
 
 int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero);
 char* nombre_bloque_logico(int numero_bloque);

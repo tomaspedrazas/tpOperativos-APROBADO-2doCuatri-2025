@@ -285,22 +285,10 @@ void* manejar_worker(void *arg) {
                         break;
 
                     }
-                    
-
-                char* ruta_file_origen = string_duplicate(ruta_archivo_files);
-
-                string_append(&ruta_file_origen,"/");
-                string_append(&ruta_file_origen,nombre_file_origen);
-                log_info(logger,"La ruta a buscar el file es %s",ruta_file_origen);
-
-                char* ruta_tag_origen = string_duplicate(ruta_file_origen);
-
-                string_append(&ruta_tag_origen,"/");
-                string_append(&ruta_tag_origen,nombre_tag_origen);
-                log_info(logger,"La ruta a buscar el tag es %s",ruta_tag_origen);
+                
 
                 pthread_mutex_lock(&mutex_filesystem);
-                int operacion_tag = taggear_archivo(ruta_file_origen,ruta_tag_origen,nombre_file_destino,nombre_tag_destino);
+                int operacion_tag = taggear_archivo(nombre_file_origen,nombre_tag_origen,nombre_file_destino,nombre_tag_destino,ruta_archivo_files);
                 pthread_mutex_unlock(&mutex_filesystem);
 
                 switch(operacion_tag)
@@ -319,6 +307,14 @@ void* manejar_worker(void *arg) {
                 case 3:
 
                     resultado_operacion_tag = TAG_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_tag,sizeof(op_code),0);
+
+                    break;
+
+                case 4: 
+
+                    resultado_operacion_tag = OK_OPERACION;
 
                     send(socket_worker,&resultado_operacion_tag,sizeof(op_code),0);
 
@@ -347,19 +343,9 @@ void* manejar_worker(void *arg) {
 
                 recibir_operacion_write(&nombre_file_a_escribir,&nombre_tag_a_escribir,&numero_bloque_logico_a_escribir,&query_id,socket_worker,&contenido_a_escribir);
 
-                //char* ruta_file_a_escribir = string_duplicate(ruta_archivo_files);
-                //string_append(&ruta_file_a_escribir,"/");
-               // string_append(&ruta_file_a_escribir,nombre_file_a_escribir);
-                //log_info(logger,"La ruta del FILE a escribir es %s",ruta_file_a_escribir);
-
-
-                //char* ruta_tag_a_escribir = string_duplicate(ruta_file_a_escribir);
-               // string_append(&ruta_tag_a_escribir,"/");
-                //string_append(&ruta_tag_a_escribir,nombre_tag_a_escribir);
-                // log_info(logger,"La ruta del TAG a escribir es %s",ruta_tag_a_escribir);
-
-
+                pthread_mutex_lock(&mutex_filesystem);
                 int operacion_write = escribir_bloque_logico_archivo(nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje,ruta_archivo_bitmap,cantidad_bloques,query_id,contenido_a_escribir,block_size);
+                pthread_mutex_unlock(&mutex_filesystem);
 
                 switch(operacion_write)
                 {

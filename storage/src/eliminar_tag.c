@@ -29,7 +29,7 @@ static void eliminar_directorio_recursivo(const char* ruta) {
 }
 
 //Implementación principal
-int eliminar_tag(const char* nombre_archivo, const char* nombre_tag, int id_query) {
+int eliminar_tag(const char* nombre_archivo, const char* nombre_tag, int id_query,int retardo_operacion) {
     char ruta_tag[PATH_MAX];
     snprintf(ruta_tag, sizeof(ruta_tag), "%s/%s", nombre_archivo, nombre_tag);
 
@@ -41,8 +41,8 @@ int eliminar_tag(const char* nombre_archivo, const char* nombre_tag, int id_quer
     pthread_mutex_lock(&mutex_filesystem);
     usleep(retardo_operacion * 1000);
 
-    char ruta_metadata[PATH_MAX];
-    snprintf(ruta_metadata, sizeof(ruta_metadata), "%s/metadata.config", ruta_tag);
+    char* ruta_metadata = malloc(strlen(ruta_tag) + strlen("/metadata.config") + 1);
+    sprintf(ruta_metadata, "%s/metadata.config", ruta_tag);
     t_config* metadata = config_create(ruta_metadata);
     if (!metadata) {
         pthread_mutex_unlock(&mutex_filesystem);
@@ -79,6 +79,27 @@ int eliminar_tag(const char* nombre_archivo, const char* nombre_tag, int id_quer
     log_info(logger, "##<%d> - Eliminado completamente <%s>:<%s>",
              id_query, nombre_archivo, nombre_tag);
 
+    free(ruta_metadata);
+
     return 0;
 }
+
+
+void eliminar_hard_link_bloque(char* ruta_tag,int iterador){
+
+    // A DESAROLLAR
+
+    return;
+
+}
+
+bool bloque_en_uso_por_otro_tag(int bloque_fisico){
+
+    // A DESAROLLAR
+
+    return false;
+
+}
+
+
 

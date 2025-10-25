@@ -328,26 +328,6 @@ void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio
 }
 
 
-int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_file_destino,char* tag_file_destino){
-
-    if(!existe_directorio(ruta_file_origen)){
-
-        log_error(logger,"No existe el directorio del file enviado %s",ruta_file_origen);
-
-        return 2;
-
-    }
-
-    if(!existe_directorio(ruta_tag_origen)){
-
-        log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_origen);
-        return 3;
-        
-    }
-
-    return 4;  
-
-}
 
 
 int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero){
@@ -597,8 +577,8 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
 
 
-
-
+    free(ruta_tag_a_escribir);
+    free(ruta_file_a_escribir);
     free(ruta_metadata_config);
     free(tag_a_leer);
 
@@ -731,3 +711,8 @@ void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque) {
 
     printf("Bloque físico %d agregado correctamente en %s\n", nuevo_bloque, ruta_metadata);
 }
+
+
+
+
+

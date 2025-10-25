@@ -17,6 +17,7 @@
 #include <semaforos_storage.h>
 #include <creacion_files.h>
 #include <manejo_files.h>
+#include <tag_file.h>
 
 
 extern char* puerto_escucha_storage;
