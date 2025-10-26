@@ -28,7 +28,7 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int c
 
 
 void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos);
-
+int cmp_bloque_logico(const void* a,const void* b);
 
 void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio);
 
@@ -42,6 +42,8 @@ bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const ch
 char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque);
 void escribir_en_archivo(char* ruta,char* contenido);
 void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque);
+
+
 
 
 

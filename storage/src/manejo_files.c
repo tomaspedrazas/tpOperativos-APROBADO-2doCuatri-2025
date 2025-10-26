@@ -274,111 +274,168 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int
     free(ruta_logical_blocks);
 }
 
-
 void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos) {
 
 
-    log_info(logger,"La ruta de los bloques fisicos para acceder es %s",ruta_bloques_fisicos);
+    log_info(logger, "La ruta de los bloques físicos es: %s", ruta_bloques_fisicos);
 
-
+    // Construir la ruta al directorio de bloques lógicos
     char* ruta_logical_blocks = string_duplicate(ruta_tag);
-    string_append(&ruta_logical_blocks,"/logical_blocks");
-
+    string_append(&ruta_logical_blocks, "/logical_blocks");
 
     DIR* dir = opendir(ruta_logical_blocks);
-    if (dir == NULL) {
-        log_error(logger,"Error abriendo directorio logical_blocks");
+    if (!dir) {
+        log_error(logger, "Error abriendo directorio de bloques lógicos: %s", strerror(errno));
+        free(ruta_logical_blocks);
         return;
     }
 
+    // Reservamos array suficiente (cantidad_bloques_logicos_tag es un upper bound)
+    t_bloque_logico* bloques = calloc((size_t)cantidad_bloques_logicos_tag, sizeof(t_bloque_logico));
+    if (!bloques) {
+        log_error(logger, "Error reservando memoria para lista de bloques lógicos");
+        closedir(dir);
+        free(ruta_logical_blocks);
+        return;
+    }
+
+    int count = 0;
     struct dirent* entry;
-    int bloques_borrados = 0;
-
-    while ((entry = readdir(dir)) != NULL && bloques_borrados < cantidad_bloques_a_borrar) {
-        if (entry->d_type == DT_REG) {
-            // Nombre completo del bloque lógico
-            char ruta_bloque_logico[PATH_MAX];
-            snprintf(ruta_bloque_logico, sizeof(ruta_bloque_logico), "%s/%s", ruta_logical_blocks, entry->d_name);
-
-            // Obtener información del link (para determinar el bloque físico)
-            struct stat info_link;
-            if (stat(ruta_bloque_logico, &info_link) == -1) {
-                log_error(logger,"Error obteniendo info de bloque lógico");
-                continue;
-            }
-
-            // Buscar bloque físico que corresponde
-            // Ejemplo: block0002.dat → número físico = 2
-            char* nombre_bloque = entry->d_name;
-            // El nombre viene en formato "000000.dat"
-            char base_name[256];
-            strncpy(base_name, nombre_bloque, sizeof(base_name));
-            base_name[sizeof(base_name) - 1] = '\0';
-
-            // Eliminar la extensión ".dat" si la tiene
-            char* punto = strrchr(base_name, '.');
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_type == DT_REG && strstr(entry->d_name, ".dat")) {
+            // Quitar la extensión .dat y convertir el número
+            char nombre_sin_ext[256];
+            strncpy(nombre_sin_ext, entry->d_name, sizeof(nombre_sin_ext));
+            nombre_sin_ext[sizeof(nombre_sin_ext) - 1] = '\0';
+            char* punto = strrchr(nombre_sin_ext, '.');
             if (punto) *punto = '\0';
 
-            // Convertir el número (ej: "000003" → 3)
-            int numero_bloque_logico = atoi(base_name);
+            int numero = atoi(nombre_sin_ext);
+            if (numero >= 0) {
+                bloques[count].numero_bloque_logico = numero;
 
-            if (numero_bloque_logico < 0) {
-                log_error(logger,"Número de bloque lógico inválido en %s\n", nombre_bloque);
-                continue;
-            }
-
-            // Antes de eliminar, verificamos a qué bloque físico apunta
-            // Usamos stat() del link (ya lo tenemos en info_link)
-            // Compararemos con los inodos de los bloques físicos para saber cuál era el destino
-            DIR* dir_fisicos = opendir(ruta_bloques_fisicos);
-            if (!dir_fisicos) {
-                log_error(logger,"Error abriendo ruta de bloques físicos");
-                continue;
-            }
-
-            struct dirent* entry_fisico;
-            int bloque_fisico_asociado = -1;
-            struct stat info_fisico;
-
-            while ((entry_fisico = readdir(dir_fisicos)) != NULL) {
-                if (entry_fisico->d_type == DT_REG) {
-                    char ruta_bloque_fisico[PATH_MAX];
-                    snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico), "%s/%s", ruta_bloques_fisicos, entry_fisico->d_name);
-
-                    if (stat(ruta_bloque_fisico, &info_fisico) == -1)
-                        continue;
-
-                    if (info_fisico.st_ino == info_link.st_ino) {
-                        // Es el mismo archivo (mismo inodo)
-                        char* ptr_num_fisico = strstr(entry_fisico->d_name, "block");
-                        if (ptr_num_fisico)
-                            bloque_fisico_asociado = atoi(ptr_num_fisico + 5);
-                        break;
-                    }
+                bloques[count].ruta_bloque_logico = malloc(PATH_MAX);
+                if (!bloques[count].ruta_bloque_logico) {
+                    log_error(logger, "Error de malloc para ruta_bloque_logico");
+                    // liberar lo asignado hasta ahora
+                    for (int k = 0; k < count; k++) free(bloques[k].ruta_bloque_logico);
+                    free(bloques);
+                    closedir(dir);
+                    free(ruta_logical_blocks);
+                    return;
                 }
-            }
+                snprintf(bloques[count].ruta_bloque_logico, PATH_MAX, "%s/%s", ruta_logical_blocks, entry->d_name);
 
-            closedir(dir_fisicos);
-
-            // Eliminamos el bloque lógico
-            if (remove(ruta_bloque_logico) == 0) {
-                printf("Bloque lógico %s eliminado correctamente\n", ruta_bloque_logico);
-                bloques_borrados++;
-
-                // Si logramos identificar el bloque físico, actualizamos el bitmap
-                if (bloque_fisico_asociado > 0 && bloque_fisico_asociado < cantidad_bloques_fisicos) {
-                    marcar_bloque_libre(ruta_bitmap, bloque_fisico_asociado,cantidad_bloques_fisicos);
-                    log_info(logger,"Bloque físico %d marcado como libre.\n", bloque_fisico_asociado);
-                }
-            } else {
-                log_error(logger,"Error eliminando bloque lógico");
+                bloques[count].ruta_bloque_fisico = NULL;
+                bloques[count].numero_bloque_fisico = -1;
+                count++;
             }
         }
     }
-
     closedir(dir);
 
-    log_info(logger,"Se eliminaron %d bloques lógicos de %d solicitados", bloques_borrados, cantidad_bloques_a_borrar);
+    if (count == 0) {
+        log_warning(logger, "No se encontraron bloques lógicos en %s", ruta_logical_blocks);
+        free(ruta_logical_blocks);
+        free(bloques);
+        return;
+    }
+
+    // Ordenar por número (ascendente)
+    qsort(bloques, (size_t)count, sizeof(t_bloque_logico), cmp_bloque_logico);
+
+    // Eliminar los últimos N bloques en orden descendente
+    int bloques_borrados = 0;
+    for (int idx = count - 1; idx >= 0 && bloques_borrados < cantidad_bloques_a_borrar; idx--) {
+        t_bloque_logico* bloque = &bloques[idx];
+
+        // Stat del bloque lógico para obtener su inodo
+        struct stat info_link;
+        if (stat(bloque->ruta_bloque_logico, &info_link) == -1) {
+            log_error(logger, "Error obteniendo info de %s: %s", bloque->ruta_bloque_logico, strerror(errno));
+            continue;
+        }
+
+        // Buscar bloque físico asociado (por inodo)
+        DIR* dir_fisicos = opendir(ruta_bloques_fisicos);
+        if (!dir_fisicos) {
+            log_error(logger, "Error abriendo ruta de bloques físicos: %s", strerror(errno));
+            continue;
+        }
+
+        struct dirent* entry_fisico;
+        int bloque_fisico_asociado = -1;
+        struct stat info_fisico;
+        char ruta_bloque_fisico_encontrado[PATH_MAX];
+
+        while ((entry_fisico = readdir(dir_fisicos)) != NULL) {
+            if (entry_fisico->d_type == DT_REG && strstr(entry_fisico->d_name, "block")) {
+                char ruta_bloque_fisico[PATH_MAX];
+                snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico), "%s/%s", ruta_bloques_fisicos, entry_fisico->d_name);
+                if (stat(ruta_bloque_fisico, &info_fisico) == -1) continue;
+
+                if (info_fisico.st_ino == info_link.st_ino) {
+                    // Found
+                    char* ptr_num_fisico = strstr(entry_fisico->d_name, "block");
+                    if (ptr_num_fisico) {
+                        bloque_fisico_asociado = atoi(ptr_num_fisico + 5);
+                    } else {
+                        // fallback: intentar extraer número por posición si el nombre fuera "0000.dat"
+                        char tmpname[64];
+                        strncpy(tmpname, entry_fisico->d_name, sizeof(tmpname)); tmpname[sizeof(tmpname)-1] = '\0';
+                        char* dot = strrchr(tmpname, '.'); if (dot) *dot = '\0';
+                        bloque_fisico_asociado = atoi(tmpname);
+                    }
+                    strncpy(ruta_bloque_fisico_encontrado, ruta_bloque_fisico, PATH_MAX);
+                    break;
+                }
+            }
+        }
+        closedir(dir_fisicos);
+
+        // Eliminar el bloque lógico
+        if (remove(bloque->ruta_bloque_logico) == 0) {
+            log_info(logger, "Bloque lógico eliminado: %s", bloque->ruta_bloque_logico);
+            bloques_borrados++;
+
+            // Si pudimos identificar el físico asociado, verificar st_nlink y actualizar bitmap
+            if (bloque_fisico_asociado >= 0 && bloque_fisico_asociado < cantidad_bloques_fisicos) {
+                struct stat info_fisico_final;
+                // Usamos la ruta encontrada si existe; si no, construimos con formato block%04d.dat
+                char ruta_bloque_fisico_final[PATH_MAX];
+                if (ruta_bloque_fisico_encontrado[0] != '\0') {
+                    strncpy(ruta_bloque_fisico_final, ruta_bloque_fisico_encontrado, PATH_MAX);
+                } else {
+                    snprintf(ruta_bloque_fisico_final, PATH_MAX, "%s/block%04d.dat", ruta_bloques_fisicos, bloque_fisico_asociado);
+                }
+
+                if (stat(ruta_bloque_fisico_final, &info_fisico_final) == 0) {
+                    // Si solo queda 1 enlace -> nadie lo referencia (el propio archivo físico)
+                    if (info_fisico_final.st_nlink == 1) {
+                        log_info(logger, "El bloque físico %d ya no está referenciado. Se marcará libre.", bloque_fisico_asociado);
+                        marcar_bloque_libre(ruta_bitmap, bloque_fisico_asociado, cantidad_bloques_fisicos);
+                    } else {
+                        log_info(logger, "El bloque físico %d aún tiene %lu referencias.", bloque_fisico_asociado, (unsigned long)info_fisico_final.st_nlink);
+                    }
+                } else {
+                    // Si no existe el archivo físico (raro), lo marcamos libre por seguridad
+                    log_warning(logger, "No se encontró archivo físico %s; marcando %d como libre por seguridad.", ruta_bloque_fisico_final, bloque_fisico_asociado);
+                    marcar_bloque_libre(ruta_bitmap, bloque_fisico_asociado, cantidad_bloques_fisicos);
+                }
+            }
+        } else {
+            log_error(logger, "Error eliminando bloque lógico: %s (%s)", bloque->ruta_bloque_logico, strerror(errno));
+        }
+
+        // liberar la ruta del bloque lógico
+        free(bloque->ruta_bloque_logico);
+        bloque->ruta_bloque_logico = NULL;
+    }
+
+    log_info(logger, "Se eliminaron %d bloques lógicos de %d solicitados", bloques_borrados, cantidad_bloques_a_borrar);
+
+    free(ruta_logical_blocks);
+    free(bloques);
 }
 
     
@@ -819,6 +876,14 @@ void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque) {
     fclose(archivo);
 
     printf("Bloque físico %d agregado correctamente en %s\n", nuevo_bloque, ruta_metadata);
+}
+
+
+
+int cmp_bloque_logico(const void* a,const void* b) {
+    t_bloque_logico* A = (t_bloque_logico*) a;
+    t_bloque_logico* B = (t_bloque_logico*) b;
+    return (A->numero_bloque_logico - B->numero_bloque_logico);
 }
 
 
