@@ -26,7 +26,7 @@ void crear_logical_blocks(const char* dir_logical, const int* bloques, int canti
 
 void crear_archivo_inicial(char* ruta_archivo_inicial,int tamanio_bloque,int cantidad_bloques,char* ruta_del_bitmap,char* ruta_del_primer_bloque);
 
-t_tag* crear_tag_inicial(char* ruta_tag,int tamanio_bloque);
+t_tag* crear_tag_inicial(char* ruta_tag,int tamanio_bloque,int cantidad_bloques);
 
 void asociar_primer_bloque_fisico();
 

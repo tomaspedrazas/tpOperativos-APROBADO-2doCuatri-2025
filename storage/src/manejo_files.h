@@ -22,10 +22,14 @@
 #include <semaforos_storage.h>
 #include <creacion_files.h>
 
-int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage);
+int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage,int cantidad_bloques_fisicos);
 t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage);
 void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int cantidad_bloques_logicos_tag);
-void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag, int cantidad_bloques_logicos_tag);
+
+
+void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos);
+
+
 void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio);
 
 

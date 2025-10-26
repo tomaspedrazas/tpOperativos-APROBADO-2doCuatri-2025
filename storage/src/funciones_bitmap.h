@@ -15,4 +15,6 @@ void marcar_bloque_ocupado(const char* ruta_bitmap, int bloque_num,int cantidad_
 
 int obtener_primer_bloque_libre(const char* ruta_bitmap, int cantidad_bloques);
 
+void marcar_bloque_libre(const char* ruta_bitmap, int bloque_num, int cantidad_bloques);
+
 #endif

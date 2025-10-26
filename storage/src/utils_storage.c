@@ -141,6 +141,8 @@ void* manejar_worker(void *arg) {
 
          case CREAR_FILE:
 
+            usleep(retardo_operacion_entero * 1000);
+
             log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
 
             t_archivo* archivo_a_crear = malloc(sizeof(t_archivo));
@@ -187,6 +189,8 @@ void* manejar_worker(void *arg) {
 
          case TRUNCATE_FILE:
 
+            usleep(retardo_operacion_entero * 1000);
+
             log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
 
             int tamanio_recibido;
@@ -215,7 +219,7 @@ void* manejar_worker(void *arg) {
             log_info(logger,"La ruta a buscar el tag es %s",ruta_tag_a_buscar);
 
             pthread_mutex_lock(&mutex_filesystem);
-            int operacion_truncado = truncar_archivo(tamanio_recibido,ruta_file_a_buscar,ruta_tag_a_buscar,block_size,punto_montaje);
+            int operacion_truncado = truncar_archivo(tamanio_recibido,ruta_file_a_buscar,ruta_tag_a_buscar,block_size,punto_montaje,cantidad_bloques);
             pthread_mutex_unlock(&mutex_filesystem);
 
 
@@ -265,6 +269,8 @@ void* manejar_worker(void *arg) {
              break;
 
             case TAG_FILE:
+
+                usleep(retardo_operacion_entero * 1000);
 
                 log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
 
@@ -330,6 +336,8 @@ void* manejar_worker(void *arg) {
             break;
 
             case WRITE_FILE:
+
+                usleep(retardo_operacion_entero * 1000);
 
                 log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
 
@@ -419,6 +427,8 @@ void* manejar_worker(void *arg) {
             break;
 
             case READ_FILE:
+
+                usleep(retardo_operacion_entero * 1000);
 
                 log_info(logger,"Se recibe el codigo de operacion %d desde el worker %d",cod_operacion,id_local);
 

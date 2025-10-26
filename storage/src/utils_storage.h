@@ -18,6 +18,7 @@
 #include <creacion_files.h>
 #include <manejo_files.h>
 #include <tag_file.h>
+#include <unistd.h>
 
 
 extern char* puerto_escucha_storage;

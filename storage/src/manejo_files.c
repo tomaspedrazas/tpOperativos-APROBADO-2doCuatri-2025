@@ -1,12 +1,7 @@
 #include <manejo_files.h>
 
-int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage){
+int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage,int cantidad_bloques_fisicos){
 
-    if(tamanio_a_truncar < 0){
-
-        log_error(logger,"No se puede agrandar/achicar el archivo mas del tamanio maximo del mismo, el tamanio maximo del es: %d y el tamanio para truncar es: %d",tamanio_a_truncar,block_size);
-        return 1;
-     }
 
      if(tamanio_a_truncar % block_size != 0){
 
@@ -32,8 +27,15 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
     }
 
     char* ruta_metadata_config = string_duplicate(nombre_tag_a_buscar);
-
     string_append(&ruta_metadata_config,"/metadata.config");
+
+
+    char* ruta_bitmap = string_duplicate(ruta_storage);
+    string_append(&ruta_bitmap,"/bitmap.bin");
+
+    char* ruta_bloques_fisicos = string_duplicate(ruta_storage);
+    string_append(&ruta_bloques_fisicos,"/physical_blocks");
+
 
     t_tag* tag_a_leer = malloc(sizeof(t_tag));
 
@@ -45,8 +47,8 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
         return 5;
      }   
 
-    log_info(logger,"Pasa las validaciones, falta desarrollar TRUNCATE");
-     // A desarrollar TRUNCATE
+
+     log_info(logger,"El tamanio en el metadata.config del TAG es %d y el tamanio a truncar es %d",(int) tag_a_leer->tamanio,tamanio_a_truncar);
 
     //Caso que el tamanio leido del metadata.config sea menor que el tamanio a truncar(Se agranda el tag)
     if(tag_a_leer->tamanio < tamanio_a_truncar){
@@ -59,7 +61,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         log_info(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
 
-        actualizar_tamanio_metadata(ruta_metadata_config,(size_t) diferencia_tamanio);
+        actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
 
     }
 
@@ -70,7 +72,11 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         int cant_bloques_logicos_a_eliminar = diferencia_tamanio / block_size;
 
-        eliminar_bloques_logicos(cant_bloques_logicos_a_eliminar,nombre_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos);
+        eliminar_bloques_logicos(cant_bloques_logicos_a_eliminar,nombre_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos,ruta_bloques_fisicos,ruta_bitmap,cantidad_bloques_fisicos);
+
+        actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
+
+        log_info(logger,"Se achico el tamanio del tag y se eliminaron %d bloques logicos dentro del mismo y el tamanio final es %d",cant_bloques_logicos_a_eliminar,tamanio_a_truncar);
     }
 
     if(tag_a_leer->tamanio == tamanio_a_truncar){
@@ -112,8 +118,8 @@ t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage) {
 
     char linea[256];
     while (fgets(linea, sizeof(linea), archivo)) {
-        if (string_starts_with(linea, "TAMAÑO=")) {
-            tag->tamanio = atoi(linea + 7);
+        if (string_starts_with(linea, "TAMANIO=")) {
+            tag->tamanio = atoi(linea + 8);
         } else if (string_starts_with(linea, "BLOCKS=")) {
              char* lista_bloques = string_substring_from(linea, 7);
              string_trim(&lista_bloques);    
@@ -199,6 +205,8 @@ t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage) {
     closedir(dir);
     free(ruta_logical_blocks);
 
+    
+
     return tag;
 }
 
@@ -267,12 +275,113 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int
 }
 
 
-void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag, int cantidad_bloques_logicos_tag){
+void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos) {
 
-    return;
 
+    log_info(logger,"La ruta de los bloques fisicos para acceder es %s",ruta_bloques_fisicos);
+
+
+    char* ruta_logical_blocks = string_duplicate(ruta_tag);
+    string_append(&ruta_logical_blocks,"/logical_blocks");
+
+
+    DIR* dir = opendir(ruta_logical_blocks);
+    if (dir == NULL) {
+        log_error(logger,"Error abriendo directorio logical_blocks");
+        return;
+    }
+
+    struct dirent* entry;
+    int bloques_borrados = 0;
+
+    while ((entry = readdir(dir)) != NULL && bloques_borrados < cantidad_bloques_a_borrar) {
+        if (entry->d_type == DT_REG) {
+            // Nombre completo del bloque lógico
+            char ruta_bloque_logico[PATH_MAX];
+            snprintf(ruta_bloque_logico, sizeof(ruta_bloque_logico), "%s/%s", ruta_logical_blocks, entry->d_name);
+
+            // Obtener información del link (para determinar el bloque físico)
+            struct stat info_link;
+            if (stat(ruta_bloque_logico, &info_link) == -1) {
+                log_error(logger,"Error obteniendo info de bloque lógico");
+                continue;
+            }
+
+            // Buscar bloque físico que corresponde
+            // Ejemplo: block0002.dat → número físico = 2
+            char* nombre_bloque = entry->d_name;
+            // El nombre viene en formato "000000.dat"
+            char base_name[256];
+            strncpy(base_name, nombre_bloque, sizeof(base_name));
+            base_name[sizeof(base_name) - 1] = '\0';
+
+            // Eliminar la extensión ".dat" si la tiene
+            char* punto = strrchr(base_name, '.');
+            if (punto) *punto = '\0';
+
+            // Convertir el número (ej: "000003" → 3)
+            int numero_bloque_logico = atoi(base_name);
+
+            if (numero_bloque_logico < 0) {
+                log_error(logger,"Número de bloque lógico inválido en %s\n", nombre_bloque);
+                continue;
+            }
+
+            // Antes de eliminar, verificamos a qué bloque físico apunta
+            // Usamos stat() del link (ya lo tenemos en info_link)
+            // Compararemos con los inodos de los bloques físicos para saber cuál era el destino
+            DIR* dir_fisicos = opendir(ruta_bloques_fisicos);
+            if (!dir_fisicos) {
+                log_error(logger,"Error abriendo ruta de bloques físicos");
+                continue;
+            }
+
+            struct dirent* entry_fisico;
+            int bloque_fisico_asociado = -1;
+            struct stat info_fisico;
+
+            while ((entry_fisico = readdir(dir_fisicos)) != NULL) {
+                if (entry_fisico->d_type == DT_REG) {
+                    char ruta_bloque_fisico[PATH_MAX];
+                    snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico), "%s/%s", ruta_bloques_fisicos, entry_fisico->d_name);
+
+                    if (stat(ruta_bloque_fisico, &info_fisico) == -1)
+                        continue;
+
+                    if (info_fisico.st_ino == info_link.st_ino) {
+                        // Es el mismo archivo (mismo inodo)
+                        char* ptr_num_fisico = strstr(entry_fisico->d_name, "block");
+                        if (ptr_num_fisico)
+                            bloque_fisico_asociado = atoi(ptr_num_fisico + 5);
+                        break;
+                    }
+                }
+            }
+
+            closedir(dir_fisicos);
+
+            // Eliminamos el bloque lógico
+            if (remove(ruta_bloque_logico) == 0) {
+                printf("Bloque lógico %s eliminado correctamente\n", ruta_bloque_logico);
+                bloques_borrados++;
+
+                // Si logramos identificar el bloque físico, actualizamos el bitmap
+                if (bloque_fisico_asociado > 0 && bloque_fisico_asociado < cantidad_bloques_fisicos) {
+                    marcar_bloque_libre(ruta_bitmap, bloque_fisico_asociado,cantidad_bloques_fisicos);
+                    log_info(logger,"Bloque físico %d marcado como libre.\n", bloque_fisico_asociado);
+                }
+            } else {
+                log_error(logger,"Error eliminando bloque lógico");
+            }
+        }
+    }
+
+    closedir(dir);
+
+    log_info(logger,"Se eliminaron %d bloques lógicos de %d solicitados", bloques_borrados, cantidad_bloques_a_borrar);
 }
 
+    
 
 void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio) {
     FILE* archivo = fopen(ruta_metadata, "r");
@@ -299,10 +408,10 @@ void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio
 
     // Buscamos la línea TAMAÑO= y la reemplazamos
     for (int i = 0; i < cantidad_lineas; i++) {
-        if (string_starts_with(lineas[i], "TAMAÑO=")) {
+        if (string_starts_with(lineas[i], "TAMANIO=")) {
             free(lineas[i]);
             char nuevo_valor[64];
-            sprintf(nuevo_valor, "TAMAÑO=%zu", nuevo_tamanio);
+            sprintf(nuevo_valor, "TAMANIO=%zu", nuevo_tamanio);
             lineas[i] = strdup(nuevo_valor);
             break;
         }
