@@ -12,7 +12,7 @@
 #include <commons/error.h>
 #include <commons/string.h>
 #include <pthread.h>
-//#include <procesos.h>
+#include <instrucciones.h>
 
 extern char* ruta_archivo_config; //parametro 1
 extern char* identificador; //parametro 2
@@ -35,6 +35,8 @@ extern uint32_t numero_a_enviar;
 
 extern int tam_pagina; //tamanio de la pagina(la q recibimos del storage)
 
+extern bool finalizo;
+
 void* conectar_master();
 void* conectar_storage();
 void enviar_identificador(uint32_t numero, int socket);
@@ -46,11 +48,6 @@ char *recibir_path_query_de_master(int conexion_master);
 t_query *recibir_query_de_master(int conexion_master);
 t_query* deserializar_query(t_buffer* buffer);
 void gestionar_query(t_query* query);
-void procesar_instruccion(t_query *query, char *linea);
-t_instruccion* generar_instruccion(char* linea);
-char** descomponer_cadena_instruccion(char *cadena, char *delimitador);
-tipo_instruccion convert_a_enum_tipo_instruccion(char *cadena_tipo);
-void destruir_instruccion(t_instruccion* instr);
 op_code recibir_desalojo_master(int conexion_master);
 
 #endif
