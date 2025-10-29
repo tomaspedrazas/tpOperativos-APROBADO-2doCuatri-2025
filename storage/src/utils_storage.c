@@ -206,20 +206,11 @@ void* manejar_worker(void *arg) {
             log_info(logger,"Pasa luego de la recibir el comando de truncado y deserializar las variables");
             log_info(logger,"Se recibio desde la query: %d el tamanio a truncar: %d, el nombre file a buscar: %s, el nombre tag a buscar: %s",query_id,tamanio_recibido,nombre_file_a_truncar,nombre_tag_a_truncar);
 
-            char* ruta_file_a_buscar = string_duplicate(ruta_archivo_files);
+            
 
-            string_append(&ruta_file_a_buscar,"/");
-            string_append(&ruta_file_a_buscar,nombre_file_a_truncar);
-            log_info(logger,"La ruta a buscar el file es %s",ruta_file_a_buscar);
-
-            char* ruta_tag_a_buscar = string_duplicate(ruta_file_a_buscar);
-
-            string_append(&ruta_tag_a_buscar,"/");
-            string_append(&ruta_tag_a_buscar,nombre_tag_a_truncar);
-            log_info(logger,"La ruta a buscar el tag es %s",ruta_tag_a_buscar);
 
             pthread_mutex_lock(&mutex_filesystem);
-            int operacion_truncado = truncar_archivo(tamanio_recibido,ruta_file_a_buscar,ruta_tag_a_buscar,block_size,punto_montaje,cantidad_bloques);
+            int operacion_truncado = truncar_archivo(tamanio_recibido,nombre_file_a_truncar,nombre_tag_a_truncar,block_size,punto_montaje,cantidad_bloques,query_id,ruta_archivo_files);
             pthread_mutex_unlock(&mutex_filesystem);
 
 
@@ -294,7 +285,7 @@ void* manejar_worker(void *arg) {
                 
 
                 pthread_mutex_lock(&mutex_filesystem);
-                int operacion_tag = taggear_archivo(nombre_file_origen,nombre_tag_origen,nombre_file_destino,nombre_tag_destino,ruta_archivo_files);
+                int operacion_tag = taggear_archivo(nombre_file_origen,nombre_tag_origen,nombre_file_destino,nombre_tag_destino,ruta_archivo_files,query_id);
                 pthread_mutex_unlock(&mutex_filesystem);
 
                 switch(operacion_tag)
@@ -442,18 +433,11 @@ void* manejar_worker(void *arg) {
 
                 log_info(logger,"Se recibe desde la Query: %d,con el nombre FILE:TAG %s:%s y el numero bloque logico a leer: %d",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
 
-                char* ruta_file_a_leer = string_duplicate(ruta_archivo_files);
-                string_append(&ruta_file_a_leer,"/");
-                string_append(&ruta_file_a_leer,nombre_file_a_leer);
-                log_info(logger,"La ruta del FILE a leer es %s",nombre_file_a_leer);
-
-                char* ruta_tag_a_leer = string_duplicate(ruta_file_a_leer);
-                string_append(&ruta_tag_a_leer,"/");
-                string_append(&ruta_tag_a_leer,nombre_tag_a_leer);
+                
                 char* contenido_a_leer = string_new();
 
                 pthread_mutex_lock(&mutex_filesystem);
-                int operacion_read = read_bloque_logico_archivo(ruta_file_a_leer,ruta_tag_a_leer,numero_bloque_logico,&contenido_a_leer,retardo_acceso_bloque_entero);
+                int operacion_read = read_bloque_logico_archivo(nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico,&contenido_a_leer,retardo_acceso_bloque_entero,query_id,ruta_archivo_files);
                 pthread_mutex_unlock(&mutex_filesystem);
 
                 switch(operacion_read)
@@ -491,8 +475,6 @@ void* manejar_worker(void *arg) {
                     log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
 
                     free(contenido_a_leer);
-                    free(ruta_file_a_leer);
-                    free(ruta_tag_a_leer);
 
                     break;
 

@@ -1,6 +1,16 @@
 #include <manejo_files.h>
 
-int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage,int cantidad_bloques_fisicos){
+int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage,int cantidad_bloques_fisicos,int query_id,char* ruta_file){
+
+    char* ruta_file_a_buscar = string_duplicate(ruta_file);
+    string_append(&ruta_file_a_buscar,"/");
+    string_append(&ruta_file_a_buscar,nombre_file_a_buscar);
+    log_info(logger,"La ruta a buscar el file es %s",ruta_file_a_buscar);
+
+    char* ruta_tag_a_buscar = string_duplicate(ruta_file_a_buscar);
+    string_append(&ruta_tag_a_buscar,"/");
+    string_append(&ruta_tag_a_buscar,nombre_tag_a_buscar);
+    log_info(logger,"La ruta a buscar el tag es %s",ruta_tag_a_buscar);
 
 
      if(tamanio_a_truncar % block_size != 0){
@@ -11,7 +21,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
 
 
-    if(!existe_directorio(nombre_file_a_buscar)){
+    if(!existe_directorio(ruta_file_a_buscar)){
 
         log_error(logger,"No existe el directorio del file enviado %s",nombre_file_a_buscar);
 
@@ -19,9 +29,9 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
     }
 
-    if(!existe_directorio(nombre_tag_a_buscar)){
+    if(!existe_directorio(ruta_tag_a_buscar)){
 
-        log_error(logger,"No existe el directorio del tag enviado %s",nombre_tag_a_buscar);
+        log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_a_buscar);
         return 3;
         
     }
@@ -39,7 +49,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
     t_tag* tag_a_leer = malloc(sizeof(t_tag));
 
-    tag_a_leer = leer_metadata_tag(nombre_tag_a_buscar,ruta_storage);
+    tag_a_leer = leer_metadata_tag(ruta_tag_a_buscar,ruta_storage);
 
     if(tag_a_leer->estado == COMMITED){
 
@@ -57,11 +67,13 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         int cant_bloques_logicos_a_generar = diferencia_tamanio / block_size;
 
-        generar_bloques_logicos(cant_bloques_logicos_a_generar,nombre_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos);
+        generar_bloques_logicos(cant_bloques_logicos_a_generar,ruta_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos);
 
         log_info(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
 
         actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
+
+        log_info(logger,"##<%d> - File Truncado <%s:<%s> - Tamaño: <%d>",query_id,nombre_file_a_buscar,nombre_tag_a_buscar,tamanio_a_truncar);
 
     }
 
@@ -72,11 +84,14 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         int cant_bloques_logicos_a_eliminar = diferencia_tamanio / block_size;
 
-        eliminar_bloques_logicos(cant_bloques_logicos_a_eliminar,nombre_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos,ruta_bloques_fisicos,ruta_bitmap,cantidad_bloques_fisicos);
+        eliminar_bloques_logicos(cant_bloques_logicos_a_eliminar,ruta_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos,ruta_bloques_fisicos,ruta_bitmap,cantidad_bloques_fisicos,query_id);
 
         actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
 
         log_info(logger,"Se achico el tamanio del tag y se eliminaron %d bloques logicos dentro del mismo y el tamanio final es %d",cant_bloques_logicos_a_eliminar,tamanio_a_truncar);
+
+        log_info(logger,"##<%d> - File Truncado <%s:<%s> - Tamaño: <%d>",query_id,nombre_file_a_buscar,nombre_tag_a_buscar,tamanio_a_truncar);
+
     }
 
     if(tag_a_leer->tamanio == tamanio_a_truncar){
@@ -274,7 +289,7 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int
     free(ruta_logical_blocks);
 }
 
-void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos) {
+void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos,int query_id) {
 
 
     log_info(logger, "La ruta de los bloques físicos es: %s", ruta_bloques_fisicos);
@@ -399,7 +414,7 @@ void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int c
             bloques_borrados++;
 
             // Si pudimos identificar el físico asociado, verificar st_nlink y actualizar bitmap
-            if (bloque_fisico_asociado >= 0 && bloque_fisico_asociado < cantidad_bloques_fisicos) {
+            if (bloque_fisico_asociado > 0 && bloque_fisico_asociado < cantidad_bloques_fisicos) {
                 struct stat info_fisico_final;
                 // Usamos la ruta encontrada si existe; si no, construimos con formato block%04d.dat
                 char ruta_bloque_fisico_final[PATH_MAX];
@@ -414,6 +429,7 @@ void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int c
                     if (info_fisico_final.st_nlink == 1) {
                         log_info(logger, "El bloque físico %d ya no está referenciado. Se marcará libre.", bloque_fisico_asociado);
                         marcar_bloque_libre(ruta_bitmap, bloque_fisico_asociado, cantidad_bloques_fisicos);
+                        log_info(logger,"##<%d> - Bloque Físico Liberado - Número de Bloque: <%d>",query_id,bloque_fisico_asociado);
                     } else {
                         log_info(logger, "El bloque físico %d aún tiene %lu referencias.", bloque_fisico_asociado, (unsigned long)info_fisico_final.st_nlink);
                     }
@@ -496,7 +512,17 @@ void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio
 
 
 
-int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero){
+int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero,int query_id,char* ruta_archivo_files){
+
+    char* ruta_file_a_leer = string_duplicate(ruta_archivo_files);
+    string_append(&ruta_file_a_leer,"/");
+    string_append(&ruta_file_a_leer,nombre_file_a_leer);
+    log_info(logger,"La ruta del FILE a leer es %s",nombre_file_a_leer);
+
+    char* ruta_tag_a_leer = string_duplicate(ruta_file_a_leer);
+    string_append(&ruta_tag_a_leer,"/");
+    string_append(&ruta_tag_a_leer,nombre_tag_a_leer);
+
 
     if(!existe_directorio(ruta_file_a_leer)){
 
@@ -525,12 +551,18 @@ int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int 
 
     *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico);
 
+    log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
+
     if (contenido_a_leer != NULL) {
     printf("Contenido del bloque:\n%s\n", *contenido_a_leer);
-    free(contenido_a_leer);
     free(ruta_a_leer_bloque_logico);
+    free(ruta_file_a_leer);
+    free(ruta_tag_a_leer);
     return 16;
     }
+
+    free(ruta_file_a_leer);
+    free(ruta_tag_a_leer);
 
     return 25;
 

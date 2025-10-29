@@ -2,7 +2,7 @@
 
 
 
-int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombre_file_destino,char* tag_file_destino,char* ruta_archivo_files){
+int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombre_file_destino,char* tag_file_destino,char* ruta_archivo_files,int query_id){
 
 
     char* ruta_file_origen = string_duplicate(ruta_archivo_files);
@@ -64,7 +64,7 @@ int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombr
 
     copiar_bloques_logicos(ruta_logical_blocks_origen, ruta_logical_blocks_destino);
 
-
+    log_info(logger,"##<%d> - Tag creado <%s>:<%s>",query_id,nombre_file_origen,nombre_tag_origen);
 
 
     free(ruta_tag_origen);

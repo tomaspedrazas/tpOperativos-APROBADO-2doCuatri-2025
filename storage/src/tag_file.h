@@ -28,7 +28,7 @@ void actualizar_estado_metadata(char* ruta_metadata,char* nuevo_estado);
 
 
 
-int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_file_destino,char* tag_file_destino,char* ruta_archivo_files);
+int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_file_destino,char* tag_file_destino,char* ruta_archivo_files,int query_id);
 void crear_directorio_tag_destino(char* ruta_file_destino,char* tag_file_destino);
 void copiar_metadata_config(char* ruta_metadata_origen,char* ruta_metadata_destino);
 void copiar_bloques_logicos(const char* ruta_logical_blocks_origen, const char* ruta_logical_blocks_destino);
