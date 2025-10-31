@@ -43,6 +43,8 @@ char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque)
 void escribir_en_archivo(char* ruta,char* contenido);
 void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque);
 
+bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico);
+
 
 
 

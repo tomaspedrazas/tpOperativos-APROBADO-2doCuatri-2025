@@ -487,6 +487,54 @@ void* manejar_worker(void *arg) {
 
                 break;
 
+            case DELETE_FILE:
+
+                usleep(retardo_operacion_entero * 1000);
+
+                char* nombre_file_a_eliminar;
+
+                char* nombre_tag_a_eliminar;
+
+                recibir_operacion_delete(&nombre_file_a_eliminar,&nombre_tag_a_eliminar,&query_id,socket_worker);
+
+                int operacion_delete = eliminar_file_tag(nombre_file_a_eliminar,nombre_tag_a_eliminar,query_id,ruta_archivo_files,ruta_archivo_bloques_fisicos,ruta_archivo_bitmap,cantidad_bloques);
+
+                switch(operacion_delete)
+                {
+
+                    op_code resultado_operacion_delete;
+
+                    case 2: 
+
+                    resultado_operacion_delete = ARCHIVO_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_delete,sizeof(op_code),0);
+
+                    break;
+
+
+                    case 3:
+
+                    resultado_operacion_delete = TAG_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_delete,sizeof(op_code),0);
+
+                    break;
+
+
+                    default:
+
+                    break;
+
+
+
+                }        
+                
+
+
+
+                break;
+
          default: 
 
          log_warning(logger, "No se reconoce la operacion recibida: %d desde el socket %d",cod_operacion,socket_worker);
@@ -972,8 +1020,94 @@ void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_e
     free(contenido);
 
 
+}
 
 
+void recibir_operacion_delete(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* query_id,int socket_worker){
+
+ t_paquete* paquete = malloc(sizeof(t_paquete));
+    
+    if (!paquete) {
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        return;
+    }
+    paquete->codigo_operacion = DELETE_FILE;
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        log_error(logger, "Fallo al reservar memoria para buffer.");
+        free(paquete);
+        return;
+    }
+
+    size_t size_tmp = 0;
+    int size_recv = recv(socket_worker, &size_tmp, sizeof(size_t), MSG_WAITALL);
+    paquete->buffer->size = size_tmp;
+    if (size_recv <= 0) {
+        log_error(logger, "[STORAGE] Error al recibir tamaño del buffer");
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    log_info(logger, "[STORAGE] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    if (!paquete->buffer->stream) {
+        log_error(logger, "[STORAGE] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    int bytes_stream = recv(socket_worker, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (bytes_stream <= 0) {
+        log_error(logger, "[STORAGE] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    log_info(logger,"Recibe los bytes del buffer del paquete al recibir DELETE");
+
+    void* stream = paquete->buffer->stream;
+    int offset = 0;
+
+    int nombre_archivo_len;
+    memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    char* nombre_archivo = malloc(nombre_archivo_len + 1);;
+    memcpy(nombre_archivo, stream + offset,nombre_archivo_len);
+    offset += sizeof(nombre_archivo_len);
+
+    log_info(logger,"El nombre recibido del file es: %s",nombre_archivo);
+
+    int nombre_tag_len;
+    memcpy(&nombre_tag_len, stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    log_info(logger,"El largo del tag a recibir es %d",nombre_tag_len);
+
+    char* nombre_tag = malloc(nombre_tag_len + 1);
+    memcpy(nombre_tag, stream + offset,nombre_tag_len);
+    offset += sizeof(nombre_tag_len);
+
+    log_info(logger,"El nombre recibido del tag es: %s",nombre_tag);
+
+    memcpy(&query_id,stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    
+
+    *nombre_file_a_leer = string_duplicate(nombre_archivo);
+    *nombre_tag_a_leer = string_duplicate(nombre_tag);
+
+
+
+    free(nombre_archivo);
+    free(nombre_tag);
 
 
 }

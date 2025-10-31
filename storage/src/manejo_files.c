@@ -919,6 +919,26 @@ int cmp_bloque_logico(const void* a,const void* b) {
 }
 
 
+bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico) {
+    char ruta_bloque_fisico[PATH_MAX];
+    snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico),
+             "%s/block%04d.dat", ruta_files, numero_bloque_fisico);
+
+    struct stat st;
+    if (stat(ruta_bloque_fisico, &st) == -1) {
+        perror("Error obteniendo stat de bloque físico");
+        return false;  // si no existe, lo tratamos como no referenciado
+    }
+
+    // Si hay más de un hardlink (st_nlink > 1), aún está referenciado por otro File:Tag
+    if (st.st_nlink > 1) {
+        return true;
+    }
+
+    return false;
+}
+
+
 
 
 
