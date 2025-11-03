@@ -52,6 +52,25 @@ typedef struct {
     int socket; // socket asociado
 } t_worker;
 
+typedef struct {
+    bool ocupado;            // 0 libre, 1 ocupado
+    int id_query;           // qué query lo utiliza, -1 si no tiene
+    int pagina;
+    bool bit_uso;            // para CLOCK-M
+    bool bit_modificado;     // para CLOCK-M
+    uint64_t timestamp_lru; // para LRU (marca de tiempo)
+} t_frame;
+
+typedef struct {
+    int numero_pagina;
+    int frame_asignado;   // -1 si la página NO está cargada
+    bool bit_presencia;    // 0 = no está, 1 = está en memoria
+} t_pagina;
+
+typedef struct {
+    int id_query;
+    t_list* paginas;  // lista de t_pagina*
+} t_tabla_query;
 
 extern t_list* workers_head;
 extern pthread_mutex_t mutex_workers;

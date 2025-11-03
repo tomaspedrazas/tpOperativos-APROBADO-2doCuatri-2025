@@ -13,6 +13,8 @@
 #include <commons/string.h>
 #include <pthread.h>
 #include <instrucciones.h>
+#include <memoria.h>
+
 
 extern char* ruta_archivo_config; //parametro 1
 extern char* identificador; //parametro 2
@@ -34,6 +36,10 @@ extern char* nivel_logueo;
 extern uint32_t numero_a_enviar;
 
 extern int tam_pagina; //tamanio de la pagina(la q recibimos del storage)
+extern int cantidad_frames; // tam_memoria/tam_pagina
+extern void* memoria_principal; //unico malloc
+extern t_frame* tabla_frames;
+extern t_list* tablas_queries;
 
 extern bool finalizo;
 

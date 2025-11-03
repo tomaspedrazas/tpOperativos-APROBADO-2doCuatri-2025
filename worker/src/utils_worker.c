@@ -19,9 +19,13 @@ char *nivel_logueo;
 
 uint32_t numero_a_enviar;
 
-int tam_pagina; // tamanio de la pagina(la q recibimos del storage)
+int tam_pagina; // tamanio de la pagina(la q recibimos del storage) es igual al del frame
+int cantidad_frames; //tam_memoria/tam_pagina
+void* memoria_principal; //unico malloc
+t_frame* tabla_frames;
+t_list* tablas_queries;
 
-bool finalizo;
+bool finalizo;//para ver si una query tuvo error o solicitud de desalojo
 
 void *conectar_master()
 {

@@ -189,6 +189,7 @@ void procesar_instruccion(t_query *query, char *linea){
         agregar_a_paquete(paquete_con_file_a_enviar, archivo_a_eliminar, len_archivo_a_eliminar);
 
         int tag_len = strlen(tag) + 1;
+    
         agregar_a_paquete(paquete_con_file_a_enviar, &tag_len, sizeof(int));  // tamaño
         agregar_a_paquete(paquete_con_file_a_enviar, tag, tag_len);  // contenido
 

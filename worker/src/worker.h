@@ -3,7 +3,7 @@
 
 #include "../../utils/src/utils/shared.h"
 #include "../../utils/src/utils/conexiones.h"
-//#include "../../utils/src/utils/estructuras.h"
+#include "../../utils/src/utils/estructuras.h"
 #include "../../utils/src/utils/serializacion.h"
 
 

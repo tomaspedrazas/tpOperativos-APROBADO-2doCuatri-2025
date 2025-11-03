@@ -2,6 +2,7 @@
 #include <utils_worker.h>
 #include <stdint.h>
 
+
 int main(int argc, char* argv[]) {
 
     if (argc < 3) {
@@ -23,7 +24,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    leer_config(config); //Parsear a valores enteros el tam_memoria y el ret_memoria
+    leer_config(config); 
 
     logger = log_create("logs_worker.log", identificador,1,log_level_from_string(nivel_logueo));
     if(logger == NULL){
@@ -42,7 +43,12 @@ int main(int argc, char* argv[]) {
     conectar_storage();
     conectar_master();
     
+    gestionar_memoria();
+
     gestionar_master();
+
+    free(tabla_frames);
+    free(memoria_principal);
 
     return 0;
 }
@@ -57,4 +63,7 @@ void leer_config(t_config *config){
     algoritmo_reemplazo = config_get_string_value(config,"ALGORITMO_REEMPLAZO");
     path_scripts = config_get_string_value(config,"PATH_SCRIPTS");
     nivel_logueo = config_get_string_value(config,"LOG_LEVEL");
+
+    tam_memoria = atoi(tam_memoria_string);
+    retardo_memoria = atoi(retardo_memoria_string);
 }
