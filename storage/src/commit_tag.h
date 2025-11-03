@@ -19,7 +19,7 @@
 #include <funciones_bitmap.h>
 #include <semaforos_storage.h>
 
-int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query,int retardo_operacion);
+int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_operacion,char* ruta_files);
 int cantidad_bloques_necesarios(int tamanio);
 int obtener_bloque_fisico_por_tag(char* ruta_tag,int iterador);
 char* calcular_md5_bloque(int bloque_fisico);

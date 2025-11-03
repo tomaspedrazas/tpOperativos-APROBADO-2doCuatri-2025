@@ -402,6 +402,79 @@ bool eliminar_hard_link(char* ruta_bloque_logico) {
     return true;
 }
 
+int obtener_numero_bloque_logico(const char* ruta_bloque_logico) {
+    // Buscar el último '/'
+    const char* nombre_archivo = strrchr(ruta_bloque_logico, '/');
+    if (nombre_archivo == NULL)
+        nombre_archivo = ruta_bloque_logico;  // No hay '/', usar todo el string
+    else
+        nombre_archivo++;  // Avanzar después del '/'
+
+    // Copiar el número antes del ".dat"
+    char numero_str[32];
+    strncpy(numero_str, nombre_archivo, sizeof(numero_str));
+    numero_str[sizeof(numero_str) - 1] = '\0';
+
+    // Buscar el punto y cortarlo
+    char* punto = strchr(numero_str, '.');
+    if (punto != NULL)
+        *punto = '\0';
+
+    // Convertir a entero
+    return atoi(numero_str);
+}
+
+
+int obtener_numero_bloque_fisico(const char* ruta_bloque_logico, const char* ruta_bloques_fisicos) {
+    struct stat info_link;
+    if (stat(ruta_bloque_logico, &info_link) == -1) {
+        perror("Error obteniendo info del bloque lógico con stat");
+        return -1;
+    }
+
+    DIR* dir = opendir(ruta_bloques_fisicos);
+    if (!dir) {
+        perror("Error abriendo directorio de bloques físicos");
+        return -1;
+    }
+
+    struct dirent* entry;
+    struct stat info_fisico;
+    int numero_bloque_fisico = -1;
+
+    // Recorremos todos los archivos en el directorio de bloques físicos
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_type == DT_REG && string_ends_with(entry->d_name, ".dat")) {
+            char ruta_bloque_fisico[PATH_MAX];
+            snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico), "%s/%s", ruta_bloques_fisicos, entry->d_name);
+
+            if (stat(ruta_bloque_fisico, &info_fisico) == -1)
+                continue;
+
+            // Comparamos los inodos → si coinciden, es el mismo archivo físico
+            if (info_fisico.st_ino == info_link.st_ino) {
+                // El nombre del bloque físico suele ser "blockXXXX.dat"
+                const char* ptr_num = strstr(entry->d_name, "block");
+                if (ptr_num) {
+                    numero_bloque_fisico = atoi(ptr_num + 5);  // salta "block"
+                } else {
+                    // Si no contiene "block", quitamos la extensión y convertimos igual
+                    char base[256];
+                    strncpy(base, entry->d_name, sizeof(base));
+                    base[sizeof(base) - 1] = '\0';
+                    char* punto = strrchr(base, '.');
+                    if (punto) *punto = '\0';
+                    numero_bloque_fisico = atoi(base);
+                }
+                break; // encontrado
+            }
+        }
+    }
+
+    closedir(dir);
+    return numero_bloque_fisico;
+}
+
 
 
 

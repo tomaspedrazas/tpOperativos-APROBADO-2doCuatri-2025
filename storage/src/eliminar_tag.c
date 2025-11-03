@@ -174,11 +174,13 @@ int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,i
                 log_warning(logger, "No se pudo eliminar el bloque lógico %s", ruta_bloque_logico);
             }
 
+            log_info(logger,"El numero de bloque fisico a liberar es %d donde el bloque logico que lo esta referenciado que se esta eliminando es %s",numero_bloque_fisico,ruta_bloque_logico);
+
             // Si el bloque físico ya no está referenciado, lo marcamos libre
-            if (!bloque_fisico_esta_referenciado(ruta_archivo_files, numero_bloque_fisico)) {
+            if (!bloque_fisico_esta_referenciado(ruta_archivo_files, numero_bloque_fisico) && numero_bloque_fisico != 0) {
                 marcar_bloque_libre(ruta_bitmap, numero_bloque_fisico, cantidad_bloques_fisicos);
 
-                log_info(logger,"Bloque Físico Liberado: “##<%d> - Bloque Físico Liberado - Número de Bloque: <%d>",query_id,numero_bloque_fisico);
+                log_info(logger, "##<%d> - Bloque Físico Liberado - Número de Bloque: <%d>",query_id,numero_bloque_fisico);
             }
         }
     }
@@ -196,7 +198,7 @@ int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,i
     free(ruta_tag_a_eliminar);
     free(ruta_logical_blocks);
 
-    return 0;
+    return 15;
 }
 
 

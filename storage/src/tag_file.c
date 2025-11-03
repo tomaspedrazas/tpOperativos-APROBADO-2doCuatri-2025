@@ -2,7 +2,7 @@
 
 
 
-int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombre_file_destino,char* tag_file_destino,char* ruta_archivo_files,int query_id){
+int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombre_file_destino,char* tag_file_destino,char* ruta_archivo_files,int query_id,char* ruta_bloques_fisicos){
 
 
     char* ruta_file_origen = string_duplicate(ruta_archivo_files);
@@ -62,7 +62,7 @@ int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombr
     string_append(&ruta_logical_blocks_destino,"logical_blocks");
 
 
-    copiar_bloques_logicos(ruta_logical_blocks_origen, ruta_logical_blocks_destino);
+    copiar_bloques_logicos(ruta_logical_blocks_origen, ruta_logical_blocks_destino,query_id,nombre_file_destino,tag_file_destino,ruta_bloques_fisicos);
 
     log_info(logger,"##<%d> - Tag creado <%s>:<%s>",query_id,nombre_file_origen,nombre_tag_origen);
 
@@ -81,9 +81,7 @@ int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombr
 }
 
 
-int tag_file(const char* archivo_origen, const char* tag_origen,
-             const char* archivo_destino, const char* tag_destino,
-             int id_query,int retardo_operacion) {
+int tag_file(const char* archivo_origen, const char* tag_origen,const char* archivo_destino, const char* tag_destino,int id_query,int retardo_operacion,char* ruta_bloques_fisicos) {
 
     char ruta_tag_origen[PATH_MAX];
     char ruta_tag_destino[PATH_MAX];
@@ -226,7 +224,7 @@ void copiar_metadata_config(char* ruta_metadata_origen,char* ruta_metadata_desti
 }
 
 
-void copiar_bloques_logicos(const char* ruta_logical_blocks_origen, const char* ruta_logical_blocks_destino) {
+void copiar_bloques_logicos(const char* ruta_logical_blocks_origen, const char* ruta_logical_blocks_destino,int query_id,char* nombre_file,char* nombre_tag,char* ruta_bloques_fisicos) {
     DIR* dir = opendir(ruta_logical_blocks_origen);
     if (!dir) {
         log_error(logger, "No se pudo abrir el directorio de bloques lógicos origen: %s", ruta_logical_blocks_origen);
@@ -245,7 +243,12 @@ void copiar_bloques_logicos(const char* ruta_logical_blocks_origen, const char* 
             if (link(ruta_origen, ruta_destino) == -1) {
                 log_error(logger, "Error creando hard link de %s a %s: %s", ruta_origen, ruta_destino, strerror(errno));
             } else {
-                log_info(logger, "Hard link creado: %s → %s", ruta_origen, ruta_destino);
+
+                int numero_bloque_logico = obtener_numero_bloque_logico(ruta_origen);
+
+                int numero_bloque_fisico = obtener_numero_bloque_fisico(ruta_origen,ruta_bloques_fisicos);
+
+                log_info(logger, "##<%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",query_id,nombre_file,nombre_tag,numero_bloque_logico,numero_bloque_fisico);
             }
         }
     }

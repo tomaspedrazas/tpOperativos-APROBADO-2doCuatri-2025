@@ -70,5 +70,7 @@ void recibir_operacion_write(char** nombre_file_a_leer,char** nombre_tag_a_leer,
 
 void recibir_operacion_delete(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* query_id,int socket_worker);
 
+void recibir_operacion_commit(char** nombre_file_a_commitear,char** nombre_tag_a_commitear,int* query_id,int socket_worker);
+
 
 #endif

@@ -36,7 +36,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
         
     }
 
-    char* ruta_metadata_config = string_duplicate(nombre_tag_a_buscar);
+    char* ruta_metadata_config = string_duplicate(ruta_tag_a_buscar);
     string_append(&ruta_metadata_config,"/metadata.config");
 
 
@@ -67,9 +67,11 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         int cant_bloques_logicos_a_generar = diferencia_tamanio / block_size;
 
-        generar_bloques_logicos(cant_bloques_logicos_a_generar,ruta_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos);
+        generar_bloques_logicos(cant_bloques_logicos_a_generar,ruta_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos,query_id,nombre_file_a_buscar,nombre_tag_a_buscar);
 
         log_info(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
+
+        log_info(logger,"La ruta del metadata.config a leer del TAG es %s",ruta_metadata_config);
 
         actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
 
@@ -104,6 +106,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
      free(tag_a_leer);
      free(ruta_metadata_config);
+     free(ruta_bitmap);
 
      return 15;
 
@@ -225,7 +228,7 @@ t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage) {
     return tag;
 }
 
-void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int cantidad_bloques_logicos_tag) {
+void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int cantidad_bloques_logicos_tag,int query_id,char* nombre_file_a_buscar,char* nombre_tag_a_buscar) {
 
 
     size_t len_logical = strlen(ruta_tag) + strlen("/logical_blocks") + 1;
@@ -277,10 +280,12 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar, char* ruta_tag, int
 
         log_info(logger,"La ruta del bloque logico es: %s y la ruta del bloque fisico a apuntar es: %s",ruta_bloque_logico,ruta_bloque_fisico);
 
+        int bloque_logico = obtener_numero_bloque_logico(ruta_bloque_logico);
+
         if (link(ruta_bloque_fisico, ruta_bloque_logico) != 0) {
             log_error(logger,"Error creando hard link %s: %s\n", ruta_bloque_logico, strerror(errno));
-        } else {
-            printf("Hard link creado: %s -> %s\n", ruta_bloque_logico, ruta_bloque_fisico);
+        } else {  
+            log_info(logger,"##<%d> - <%s:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",query_id,nombre_file_a_buscar,nombre_tag_a_buscar,bloque_logico,0);
         }
     }
 
@@ -937,6 +942,8 @@ bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico)
 
     return false;
 }
+
+
 
 
 

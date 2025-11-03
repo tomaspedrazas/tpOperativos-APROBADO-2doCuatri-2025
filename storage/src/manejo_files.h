@@ -24,7 +24,7 @@
 
 int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage,int cantidad_bloques_fisicos,int query_id,char* ruta_file);
 t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage);
-void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int cantidad_bloques_logicos_tag);
+void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int cantidad_bloques_logicos_tag,int query_id,char* nombre_file_a_buscar,char* nombre_tag_a_buscar);
 
 
 void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos,int query_id);
@@ -44,6 +44,7 @@ void escribir_en_archivo(char* ruta,char* contenido);
 void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque);
 
 bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico);
+
 
 
 

@@ -1,20 +1,34 @@
 #include "commit_tag.h"
 
-int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query,int retardo_operacion) {
-    char ruta_tag[PATH_MAX];
-    snprintf(ruta_tag, sizeof(ruta_tag), "%s/%s", nombre_archivo, nombre_tag);
+int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_operacion,char* ruta_files) {
+    
+    char* ruta_file_a_commitear = string_duplicate(ruta_files);
+    string_append(&ruta_file_a_commitear,"/");
+    string_append(&ruta_file_a_commitear,nombre_archivo);
+
+    if (!existe_directorio(ruta_file_a_commitear)) {
+        log_error(logger, "##<%d> - No existe el FILE <%s>", id_query, nombre_archivo);
+        return 2;
+    }
+
+    char* ruta_tag = string_duplicate(ruta_file_a_commitear);
+    string_append(&ruta_tag,"/");
+    string_append(&ruta_tag,nombre_tag);
+
 
     if (!existe_directorio(ruta_tag)) {
         log_error(logger, "##<%d> - No existe <%s>:<%s>", id_query, nombre_archivo, nombre_tag);
-        return -1;
+        return 3;
     }
 
     pthread_mutex_lock(&mutex_filesystem);
     usleep(retardo_operacion * 1000);
 
     char* ruta_metadata = malloc(strlen(ruta_tag) + strlen("/metadata.config") + 1);
- 
-    sprintf(ruta_metadata, "%s/metadata.config", ruta_tag);
+    ruta_metadata = string_duplicate(ruta_tag);
+    string_append(&ruta_metadata,"/metadata.config");
+
+
     t_config* metadata = config_create(ruta_metadata);
     if (!metadata) {
         pthread_mutex_unlock(&mutex_filesystem);
@@ -51,10 +65,9 @@ int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query,
 
     pthread_mutex_unlock(&mutex_filesystem);
 
-    log_info(logger, "##<%d> - Commit realizado sobre <%s>:<%s> (COMMITED)",
-             id_query, nombre_archivo, nombre_tag);
+    log_info(logger,"##<%d> - Commit de File:Tag <%s>:<%s>",id_query,nombre_archivo,nombre_tag);
 
-
+    free(ruta_tag);
     free(ruta_metadata);
 
     return 0;

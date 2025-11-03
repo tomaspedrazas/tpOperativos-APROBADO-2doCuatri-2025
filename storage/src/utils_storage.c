@@ -285,7 +285,7 @@ void* manejar_worker(void *arg) {
                 
 
                 pthread_mutex_lock(&mutex_filesystem);
-                int operacion_tag = taggear_archivo(nombre_file_origen,nombre_tag_origen,nombre_file_destino,nombre_tag_destino,ruta_archivo_files,query_id);
+                int operacion_tag = taggear_archivo(nombre_file_origen,nombre_tag_origen,nombre_file_destino,nombre_tag_destino,ruta_archivo_files,query_id,ruta_archivo_bloques_fisicos);
                 pthread_mutex_unlock(&mutex_filesystem);
 
                 switch(operacion_tag)
@@ -411,11 +411,52 @@ void* manejar_worker(void *arg) {
                         break;
 
 
-                }       
+                }
+
+             break;
 
 
+            case COMMIT_FILE:
 
-            break;
+                usleep(retardo_operacion_entero * 1000);
+
+                char* nombre_file_a_commitear;
+
+                char* nombre_tag_a_commitear;
+
+                recibir_operacion_commit(&nombre_file_a_commitear,&nombre_tag_a_commitear,&query_id,socket_worker);
+
+                int operacion_commit = commit_tag(nombre_file_a_commitear,nombre_tag_a_commitear,query_id,retardo_operacion_entero,ruta_archivo_files);
+
+                switch(operacion_commit)
+                {
+
+                    op_code resultado_operacion_commit;
+
+                    case 2:
+
+                    resultado_operacion_commit = ARCHIVO_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
+
+                    break;
+
+                    case 3:
+
+                    resultado_operacion_commit = TAG_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
+
+                    break;
+
+                    default:
+
+                    break;
+
+                }
+
+            break;       
+
 
             case READ_FILE:
 
@@ -516,6 +557,14 @@ void* manejar_worker(void *arg) {
                     case 3:
 
                     resultado_operacion_delete = TAG_NO_EXISTENTE;
+
+                    send(socket_worker,&resultado_operacion_delete,sizeof(op_code),0);
+
+                    break;
+
+                    case 15:
+
+                    resultado_operacion_delete = OK_OPERACION;
 
                     send(socket_worker,&resultado_operacion_delete,sizeof(op_code),0);
 
@@ -1078,13 +1127,18 @@ void recibir_operacion_delete(char** nombre_file_a_leer,char** nombre_tag_a_leer
     memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
     offset += sizeof(int);
 
-    char* nombre_archivo = malloc(nombre_archivo_len + 1);;
+    char* nombre_archivo = malloc(nombre_archivo_len + 1);
     memcpy(nombre_archivo, stream + offset,nombre_archivo_len);
-    offset += sizeof(nombre_archivo_len);
+    offset += nombre_archivo_len;
+
+    log_info(logger,"El offset despues de hacer el memcpy del tamanio de archivo es %d",offset);
 
     log_info(logger,"El nombre recibido del file es: %s",nombre_archivo);
 
     int nombre_tag_len;
+
+    log_info(logger,"El sizeof del tag_len antes de hacer el malloc es %zu",sizeof(nombre_tag_len));
+
     memcpy(&nombre_tag_len, stream + offset,sizeof(int));
     offset += sizeof(int);
 
@@ -1092,14 +1146,16 @@ void recibir_operacion_delete(char** nombre_file_a_leer,char** nombre_tag_a_leer
 
     char* nombre_tag = malloc(nombre_tag_len + 1);
     memcpy(nombre_tag, stream + offset,nombre_tag_len);
-    offset += sizeof(nombre_tag_len);
+    offset += nombre_tag_len;
 
     log_info(logger,"El nombre recibido del tag es: %s",nombre_tag);
 
-    memcpy(&query_id,stream + offset,sizeof(int));
+    log_info(logger,"EL offset que se recibe antes de recibir el query id es %d",offset);
+
+    memcpy(query_id,stream + offset,sizeof(int));
     offset += sizeof(int);
 
-    
+    log_info(logger,"Se recibe el query id %d",*query_id);
 
     *nombre_file_a_leer = string_duplicate(nombre_archivo);
     *nombre_tag_a_leer = string_duplicate(nombre_tag);
@@ -1108,6 +1164,84 @@ void recibir_operacion_delete(char** nombre_file_a_leer,char** nombre_tag_a_leer
 
     free(nombre_archivo);
     free(nombre_tag);
+
+
+}
+
+void recibir_operacion_commit(char** nombre_file_a_commitear,char** nombre_tag_a_commitear,int* query_id,int socket_worker){
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    
+    if (!paquete) {
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        return;
+    }
+    paquete->codigo_operacion = COMMIT_FILE;
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        log_error(logger, "Fallo al reservar memoria para buffer.");
+        free(paquete);
+        return;
+    }
+
+    size_t size_tmp = 0;
+    int size_recv = recv(socket_worker, &size_tmp, sizeof(size_t), MSG_WAITALL);
+    paquete->buffer->size = size_tmp;
+    if (size_recv <= 0) {
+        log_error(logger, "[STORAGE] Error al recibir tamaño del buffer");
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    log_info(logger, "[STORAGE] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    if (!paquete->buffer->stream) {
+        log_error(logger, "[STORAGE] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    int bytes_stream = recv(socket_worker, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (bytes_stream <= 0) {
+        log_error(logger, "[STORAGE] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return;
+    }
+
+    log_info(logger,"Recibe los bytes del buffer del paquete al recibir COMMIT");
+
+    void* stream = paquete->buffer->stream;
+    int offset = 0;
+
+    int nombre_archivo_len;
+    memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    char* nombre_archivo = malloc(nombre_archivo_len + 1);
+    memcpy(nombre_archivo, stream + offset,nombre_archivo_len);
+    offset += nombre_archivo_len;
+
+    int nombre_tag_len;
+    memcpy(&nombre_tag_len, stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    char* nombre_tag = malloc(nombre_tag_len + 1);
+    memcpy(nombre_tag, stream + offset,nombre_tag_len);
+    offset += nombre_tag_len;
+
+    memcpy(query_id,stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+
+    *nombre_file_a_commitear = string_duplicate(nombre_archivo);
+    *nombre_tag_a_commitear = string_duplicate(nombre_tag);
+
 
 
 }
