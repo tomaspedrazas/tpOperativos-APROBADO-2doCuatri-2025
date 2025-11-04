@@ -55,6 +55,8 @@ typedef struct {
 typedef struct {
     bool ocupado;            // 0 libre, 1 ocupado
     int id_query;           // qué query lo utiliza, -1 si no tiene
+    char* nombre_file;      // Nombre del File del que se cargó la página. (Se necesita free)
+    char* tag;
     int pagina;
     bool bit_uso;            // para CLOCK-M
     bool bit_modificado;     // para CLOCK-M
@@ -68,9 +70,15 @@ typedef struct {
 } t_pagina;
 
 typedef struct {
+    char* nombre_file;
+    char* tag;
+    t_list* paginas;  // Lista de t_pagina* (Todas las páginas lógicas de este File:Tag).
+} t_file_tag_gestion; //tabla de paginas
+
+typedef struct {
     int id_query;
-    t_list* paginas;  // lista de t_pagina*
-} t_tabla_query;
+    t_list* files_en_uso;  // lista de t_file_tag_gestion*
+} t_gestion_query; 
 
 extern t_list* workers_head;
 extern pthread_mutex_t mutex_workers;

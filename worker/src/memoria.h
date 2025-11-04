@@ -20,9 +20,12 @@
 void gestionar_memoria();
 void inicializar_memoria();
 void inicializar_tabla_frames();
-t_tabla_query* obtener_o_crear_tabla_query(int id_query);
 
-t_pagina* buscar_pagina(t_tabla_query* tabla, int nro_pag);
-t_pagina* obtener_o_crear_pagina(t_tabla_query* tabla, int nro_pag);
+t_gestion_query* buscar_gestion_query(int id_query);
+t_gestion_query* obtener_o_crear_tabla_query(int id_query);
+t_file_tag_gestion* buscar_file_tag_en_tabla(t_gestion_query* tabla, char* file, char* tag);
+t_file_tag_gestion* obtener_o_crear_file_tag(t_gestion_query* tabla, char* file, char* tag);
+t_pagina* buscar_pagina(t_file_tag_gestion* file_tag_gestion, int nro_pagina);
+t_pagina* obtener_o_crear_pagina(t_file_tag_gestion* file_tag_gestion, int nro_pagina);
 
 #endif
