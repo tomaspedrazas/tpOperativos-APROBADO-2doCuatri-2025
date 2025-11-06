@@ -55,11 +55,18 @@ typedef enum {
 
 }op_code;
 
+typedef enum{
+    READY,
+    EXEC,
+    EXIT
+}estado_query;
+
 typedef struct {
     int id_query;
     int pc_query;
     int longitud_path;
     char* path_query;
+    estado_query estado;
 }t_query;
 
 typedef struct{

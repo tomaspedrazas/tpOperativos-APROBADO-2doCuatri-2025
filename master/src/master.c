@@ -32,6 +32,7 @@ int main(int argc, char* argv[]) {
 
     puerto_escucha_num = atoi(puerto_escucha);
 
+    iniciar_planificador();
     conexiones_master();
 
     return 0;
