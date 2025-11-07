@@ -17,17 +17,26 @@ char* block_size_cadena;
 int fs_size;
 int block_size;
 t_config* archivo_superbloc;
+char* ruta_archivo_config;
 
 int id_worker;
 
 int main(int argc, char* argv[]) {
     saludar("storage");
 
+    if (argc < 2) {
+        printf("Por favor ingrese 1 argumento.\n");
+        return 1;
+    }
+
+    ruta_archivo_config = malloc(strlen(argv[1]) + 1); // Asegurate que el tamaño sea suficiente
+    strcpy(ruta_archivo_config, argv[1]);
+
     cantidad_workers = 0;
 
     inicializar_lista_workers();
     
-    config = config_create("../src/storage.config");
+    config = config_create(ruta_archivo_config);
 
     if(config == NULL){
         printf("Error con el config\n");
