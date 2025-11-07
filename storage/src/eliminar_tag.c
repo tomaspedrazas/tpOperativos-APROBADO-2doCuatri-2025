@@ -139,6 +139,7 @@ int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,i
     char* ruta_logical_blocks = string_duplicate(ruta_tag_a_eliminar);
     string_append(&ruta_logical_blocks, "/logical_blocks");
 
+    pthread_mutex_lock(&mutex_filesystem);
     DIR* dir = opendir(ruta_logical_blocks);
     if (!dir) {
         log_error(logger, "No se pudo abrir el directorio logical_blocks en %s", ruta_logical_blocks);
@@ -191,6 +192,7 @@ int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,i
     char comando[PATH_MAX];
     snprintf(comando, sizeof(comando), "rm -rf %s", ruta_tag_a_eliminar);
     system(comando);
+    pthread_mutex_unlock(&mutex_filesystem);
 
     log_info(logger,"##<%d> - Tag Eliminado <%s>:<%s>",query_id,nombre_file_a_eliminar,nombre_tag_a_eliminar);
 

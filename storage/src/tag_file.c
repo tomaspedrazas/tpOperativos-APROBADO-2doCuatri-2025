@@ -61,8 +61,10 @@ int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombr
     string_append(&ruta_logical_blocks_destino,"/");
     string_append(&ruta_logical_blocks_destino,"logical_blocks");
 
-
+    pthread_mutex_lock(&mutex_filesystem);
     copiar_bloques_logicos(ruta_logical_blocks_origen, ruta_logical_blocks_destino,query_id,nombre_file_destino,tag_file_destino,ruta_bloques_fisicos);
+    pthread_mutex_unlock(&mutex_filesystem);
+
 
     log_info(logger,"##<%d> - Tag creado <%s>:<%s>",query_id,nombre_file_origen,nombre_tag_origen);
 

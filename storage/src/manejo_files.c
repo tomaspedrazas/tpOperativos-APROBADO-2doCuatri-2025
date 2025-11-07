@@ -67,6 +67,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         int cant_bloques_logicos_a_generar = diferencia_tamanio / block_size;
 
+        pthread_mutex_lock(&mutex_filesystem);
         generar_bloques_logicos(cant_bloques_logicos_a_generar,ruta_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos,query_id,nombre_file_a_buscar,nombre_tag_a_buscar);
 
         log_info(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
@@ -74,6 +75,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
         log_info(logger,"La ruta del metadata.config a leer del TAG es %s",ruta_metadata_config);
 
         actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
+        pthread_mutex_unlock(&mutex_filesystem);
 
         log_info(logger,"##<%d> - File Truncado <%s:<%s> - Tamaño: <%d>",query_id,nombre_file_a_buscar,nombre_tag_a_buscar,tamanio_a_truncar);
 
@@ -86,9 +88,10 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         int cant_bloques_logicos_a_eliminar = diferencia_tamanio / block_size;
 
+        pthread_mutex_lock(&mutex_filesystem);
         eliminar_bloques_logicos(cant_bloques_logicos_a_eliminar,ruta_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos,ruta_bloques_fisicos,ruta_bitmap,cantidad_bloques_fisicos,query_id);
-
         actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
+        pthread_mutex_unlock(&mutex_filesystem);
 
         log_info(logger,"Se achico el tamanio del tag y se eliminaron %d bloques logicos dentro del mismo y el tamanio final es %d",cant_bloques_logicos_a_eliminar,tamanio_a_truncar);
 
@@ -554,7 +557,9 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
     log_info(logger,"Se debe retornar el contenido del bloque logico %d que se buscara en la ruta %s",numero_bloque_logico,ruta_a_leer_bloque_logico);
 
+    pthread_mutex_lock(&mutex_filesystem);
     *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico);
+    pthread_mutex_unlock(&mutex_filesystem);
 
     log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
 

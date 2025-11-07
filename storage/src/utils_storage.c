@@ -209,9 +209,9 @@ void* manejar_worker(void *arg) {
             
 
 
-            pthread_mutex_lock(&mutex_filesystem);
+           
             int operacion_truncado = truncar_archivo(tamanio_recibido,nombre_file_a_truncar,nombre_tag_a_truncar,block_size,punto_montaje,cantidad_bloques,query_id,ruta_archivo_files);
-            pthread_mutex_unlock(&mutex_filesystem);
+            
 
 
                 switch (operacion_truncado)
@@ -284,9 +284,9 @@ void* manejar_worker(void *arg) {
                     }
                 
 
-                pthread_mutex_lock(&mutex_filesystem);
+                
                 int operacion_tag = taggear_archivo(nombre_file_origen,nombre_tag_origen,nombre_file_destino,nombre_tag_destino,ruta_archivo_files,query_id,ruta_archivo_bloques_fisicos);
-                pthread_mutex_unlock(&mutex_filesystem);
+                
 
                 switch(operacion_tag)
                 {
@@ -477,9 +477,9 @@ void* manejar_worker(void *arg) {
                 
                 char* contenido_a_leer = string_new();
 
-                pthread_mutex_lock(&mutex_filesystem);
+                
                 int operacion_read = read_bloque_logico_archivo(nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico,&contenido_a_leer,retardo_acceso_bloque_entero,query_id,ruta_archivo_files);
-                pthread_mutex_unlock(&mutex_filesystem);
+                
 
                 switch(operacion_read)
                 {
@@ -491,6 +491,8 @@ void* manejar_worker(void *arg) {
                     resultado_operacion_read = ARCHIVO_NO_EXISTENTE;
                     
                     send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
+
+                    free(contenido_a_leer);
 
                     break;
 
@@ -515,7 +517,6 @@ void* manejar_worker(void *arg) {
 
                     log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
 
-                    free(contenido_a_leer);
 
                     break;
 
@@ -524,6 +525,10 @@ void* manejar_worker(void *arg) {
                     break;
 
                 }
+
+                free(contenido_a_leer);
+                free(nombre_file_a_leer);
+                free(nombre_tag_a_leer);
 
 
                 break;
