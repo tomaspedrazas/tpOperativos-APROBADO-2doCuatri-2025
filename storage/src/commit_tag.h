@@ -21,14 +21,9 @@
 
 // Variables globales del entorno STORAGE
 extern pthread_mutex_t mutex_blocks;
-extern pthread_mutex_t mutex_hash_index;
-extern t_log* logger;
-extern int retardo_operacion;
-extern char* punto_montaje;
-extern char* ruta_archivo_hash_index;
 
 // Función principal
-int commit_tag(char* nombre_archivo, char* nombre_tag, int id_query);
+int commit_tag(char* nombre_archivo, char* nombre_tag, int id_query,char* punto_montaje,char* ruta_archivo_hash_index);
 
 // Funciones auxiliares de commit_tag
 int cantidad_bloques_necesarios(int tamanio);

@@ -342,9 +342,9 @@ void* manejar_worker(void *arg) {
 
                 recibir_operacion_write(&nombre_file_a_escribir,&nombre_tag_a_escribir,&numero_bloque_logico_a_escribir,&query_id,socket_worker,&contenido_a_escribir);
 
-                pthread_mutex_lock(&mutex_filesystem);
+               
                 int operacion_write = escribir_bloque_logico_archivo(nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje,ruta_archivo_bitmap,cantidad_bloques,query_id,contenido_a_escribir,block_size);
-                pthread_mutex_unlock(&mutex_filesystem);
+               
 
                 switch(operacion_write)
                 {
@@ -426,7 +426,9 @@ void* manejar_worker(void *arg) {
 
                 recibir_operacion_commit(&nombre_file_a_commitear,&nombre_tag_a_commitear,&query_id,socket_worker);
 
-                int operacion_commit = commit_tag(nombre_file_a_commitear,nombre_tag_a_commitear,query_id,retardo_operacion_entero,ruta_archivo_files);
+                log_info(logger,"Se reciben en la operacion commit desde worker los valores de FILE:TAG %s:%s de la Query asociada %d",nombre_file_a_commitear,nombre_tag_a_commitear,query_id);
+
+                int operacion_commit = commit_tag(nombre_file_a_commitear,nombre_tag_a_commitear,query_id,punto_montaje,ruta_archivo_hash_index);
 
                 switch(operacion_commit)
                 {
@@ -435,7 +437,7 @@ void* manejar_worker(void *arg) {
 
                     case 2:
 
-                    resultado_operacion_commit = ARCHIVO_NO_EXISTENTE;
+                    resultado_operacion_commit = TAG_NO_EXISTENTE;
 
                     send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
 
@@ -443,11 +445,12 @@ void* manejar_worker(void *arg) {
 
                     case 3:
 
-                    resultado_operacion_commit = TAG_NO_EXISTENTE;
+                    resultado_operacion_commit = FILE_TAG_COMMITEADO_PREVIAMENTE;
 
                     send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
 
                     break;
+                    
 
                     default:
 

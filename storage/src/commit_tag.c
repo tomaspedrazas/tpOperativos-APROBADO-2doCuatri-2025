@@ -1,8 +1,8 @@
 #include "commit_tag.h"
 
-int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query) {
+int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,char* punto_montaje,char* ruta_archivo_hash_index) {
     // Simula retardo de operación
-    usleep(retardo_operacion * 1000);
+    //usleep(retardo_operacion * 1000);
 
     // Construcción de ruta del metadata del tag
     char* ruta_metadata = string_from_format("%s/files/%s/%s/metadata.config",
@@ -10,7 +10,7 @@ int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query)
 
     if (!ruta_metadata) {
         log_error(logger, "##%d - Error generando ruta de metadata para %s:%s", id_query, nombre_archivo, nombre_tag);
-        return -2;
+        return 2;
     }
 
     t_config* metadata = config_create(ruta_metadata);
@@ -26,21 +26,26 @@ int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query)
                  id_query, nombre_archivo, nombre_tag);
         config_destroy(metadata);
         free(ruta_metadata);
-        return -1;
+        return 3;
     }
 
     log_info(logger, "##%d - Commit de File:Tag %s:%s", id_query, nombre_archivo, nombre_tag);
 
-    int cantidad_bloques = config_get_int_value(metadata, "BLOCK_COUNT");
+
     char** bloques_logicos = config_get_array_value(metadata, "BLOCKS");
 
+    int cantidad_bloques = string_array_size(bloques_logicos);
+
+    log_info(logger,"La cantidad de bloques son %d",cantidad_bloques);
+
+
     pthread_mutex_lock(&mutex_blocks);
-    pthread_mutex_lock(&mutex_hash_index);
+    pthread_mutex_lock(&mutex_filesystem);
 
     t_config* hash_index = config_create(ruta_archivo_hash_index);
     if (!hash_index) {
         log_error(logger, "##%d - No se pudo abrir blocks_hash_index.config", id_query);
-        pthread_mutex_unlock(&mutex_hash_index);
+        pthread_mutex_unlock(&mutex_filesystem);
         pthread_mutex_unlock(&mutex_blocks);
         config_destroy(metadata);
         free(ruta_metadata);
@@ -112,7 +117,7 @@ int commit_tag(const char* nombre_archivo, const char* nombre_tag, int id_query)
     config_set_value(metadata, "ESTADO", "COMMITED");
     config_save(metadata);
 
-    pthread_mutex_unlock(&mutex_hash_index);
+    pthread_mutex_unlock(&mutex_filesystem);
     pthread_mutex_unlock(&mutex_blocks);
 
     config_destroy(hash_index);

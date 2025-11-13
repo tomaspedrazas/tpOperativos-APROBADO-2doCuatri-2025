@@ -41,6 +41,7 @@ extern char* ruta_archivo_bitmap;
 extern char* ruta_archivo_hash_index;
 extern char* ruta_archivo_bloques_fisicos;
 extern char* ruta_archivo_files;
+extern char* ruta_archivo_config;
 
 extern FILE* archivo_bitmap;
 extern FILE* archivo_hash_index;
