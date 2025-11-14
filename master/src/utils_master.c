@@ -105,11 +105,12 @@ void* manejar_query_control(void *arg)
         close(socket_cliente);
         break;
     }
+    return NULL;
 }
 
 void *manejar_worker(void *arg)
 {
-    int socket_cliente = (int)(intptr_t)arg;
+    //int socket_cliente = (int)(intptr_t)arg;
     while(true){
         procesar_queries_pendientes();
     }
@@ -166,34 +167,38 @@ int recibir_identificador(int socket_cliente)
 t_query *recibir_query_del_control(int socket_cliente)
 {
     t_query *query_recibida = malloc(sizeof(t_query));
+    if (query_recibida == NULL) {
+        log_error(logger, "Error al asignar memoria para la query");
+        return NULL;
+    }
 
     // Recibir el tamaño del buffer
     size_t buffer_size;
     recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
 
     // Recibir el path
-    //char *path = malloc(buffer_size);
-    query_recibida->path_query = malloc(buffer_size);
-    recv(socket_cliente, query_recibida->path_query, buffer_size, MSG_WAITALL);
-
-    if (query_recibida->path_query == NULL)
-    {
-        log_error(logger, "Error al recibir el path del query");
-        return 0;
-    }else{
-        log_info(logger, "Se recibió el path del query: %s", query_recibida->path_query);
-        
-        //TODO
-        query_recibida->id_query = contador_querys + 1;
-        contador_querys++;
-        
-        query_recibida->pc_query = 0;
-        query_recibida->longitud_path = strlen(query_recibida->path_query);
-
-        query_recibida->estado = READY;
-
-        return query_recibida;
+    query_recibida->path_query = malloc(buffer_size + 1); // +1 para null terminator
+    if (query_recibida->path_query == NULL) {
+        log_error(logger, "Error al asignar memoria para el path del query");
+        free(query_recibida);
+        return NULL;
     }
+    
+    recv(socket_cliente, query_recibida->path_query, buffer_size, MSG_WAITALL);
+    query_recibida->path_query[buffer_size] = '\0'; // Asegurar null terminator
+
+    log_info(logger, "Se recibió el path del query: %s", query_recibida->path_query);
+    
+    //TODO
+    query_recibida->id_query = contador_querys + 1;
+    contador_querys++;
+    
+    query_recibida->pc_query = 0;
+    query_recibida->longitud_path = strlen(query_recibida->path_query);
+
+    query_recibida->estado = READY;
+
+    return query_recibida;
 }
 
 void procesar_queries_pendientes() {
@@ -220,8 +225,6 @@ void procesar_queries_pendientes() {
                 cola_queries.queries_pendientes[j] = cola_queries.queries_pendientes[j + 1];
             }
             cola_queries.count--;
-            // TODO: Don't free query here - worker might still need it
-            // free(query); 
             // No incrementar i porque removimos un elemento
         } else {
             // No hay workers disponibles, salir del loop
@@ -241,7 +244,8 @@ int encontrar_worker_disponible()
     
     if (workers_desocupados.count == 0) {
         pthread_mutex_unlock(&workers_desocupados.mutex);
-        return encontrar_worker_disponible();
+        log_warning(logger, "No hay workers disponibles");
+        return -1; // No hay workers disponibles
     }
     
     // Tomar el último worker disponible
@@ -310,6 +314,44 @@ void agregar_query_a_cola(t_query *query) {
     log_info(logger, "Query %d agregada a la cola. Total en cola: %d", query->id_query, cola_queries.count);
 }
 
+// Esta función recibe las lecturas del worker y las reenvía al query control, además de esperar la finalización de la query
 void recibir_reenviar_mensajes(int socket_worker){
-    // Esta función recibe las lecturas del worker y las reenvía al query control, además de esperar la finalización de la query
+
+    while(true){
+        op_code codigo_operacion = recibir_codigo_operacion(socket_worker);
+        switch(codigo_operacion){
+            /*
+            Me parece que END_FILE es redundante con FINALIZACION_QUERY
+            case END_FILE:
+                log_info(logger, "Se recibió una lectura del Worker");
+                // Recibir la lectura y reenviarla al query control*/
+
+            case FINALIZACION_QUERY:
+                log_info(logger, "Worker terminó la ejecución de la query");
+                // TODO: Avisar al query control
+
+            // Acá estoy reutilizando el opcode que le envía storage a worker
+            case READ_COMPLETADO:
+                log_info(logger, "Se recibe una lectura del Worker");
+                char *lectura = recibir_lectura_worker(socket_worker);   
+                log_info(logger, "Se recibió la lectura del Worker: %s", lectura);             
+                // TODO: reenviarla al query control
+                break;
+            default:
+                log_warning(logger, "Se recibió un op_code inesperado: %d", codigo_operacion);
+                return;
+        }
+    }
+}
+
+char *recibir_lectura_worker(int socket_worker){
+    // Recibir el tamaño del buffer
+    size_t buffer_size;
+    recv(socket_worker, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+    // Recibir la lectura
+    char *lectura = malloc(buffer_size);
+    recv(socket_worker, lectura, buffer_size, MSG_WAITALL);
+
+    return lectura;
 }

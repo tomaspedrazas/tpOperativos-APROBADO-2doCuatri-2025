@@ -53,5 +53,6 @@ int encontrar_worker_disponible();
 void procesar_queries_pendientes();
 void agregar_query_a_cola(t_query *query);
 void recibir_reenviar_mensajes(int socket_worker);
+char *recibir_lectura_worker(int socket_worker);
 
 #endif
