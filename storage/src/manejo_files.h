@@ -22,16 +22,18 @@
 #include <semaforos_storage.h>
 #include <creacion_files.h>
 
-int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage);
+int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage,int cantidad_bloques_fisicos,int query_id,char* ruta_file);
 t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage);
-void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int cantidad_bloques_logicos_tag);
-void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag, int cantidad_bloques_logicos_tag);
+void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int cantidad_bloques_logicos_tag,int query_id,char* nombre_file_a_buscar,char* nombre_tag_a_buscar);
+
+
+void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos,int query_id);
+int cmp_bloque_logico(const void* a,const void* b);
+
 void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio);
 
-int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_file_destino,char* tag_file_destino);
 
-
-int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero);
+int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero,int query_id,char* ruta_archivo_files);
 char* nombre_bloque_logico(int numero_bloque);
 char* leer_bloque_logico(char* ruta_bloque_logico);
 
@@ -40,6 +42,11 @@ bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const ch
 char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque);
 void escribir_en_archivo(char* ruta,char* contenido);
 void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque);
+
+bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico);
+
+
+
 
 
 
