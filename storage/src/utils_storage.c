@@ -454,10 +454,10 @@ void* manejar_worker(void *arg) {
                 char* ruta_tag_a_leer = string_duplicate(ruta_file_a_leer);
                 string_append(&ruta_tag_a_leer,"/");
                 string_append(&ruta_tag_a_leer,nombre_tag_a_leer);
-                char* contenido_a_leer = string_new();
+                void* contenido_a_leer;
 
                 pthread_mutex_lock(&mutex_filesystem);
-                int operacion_read = read_bloque_logico_archivo(ruta_file_a_leer,ruta_tag_a_leer,numero_bloque_logico,&contenido_a_leer,retardo_acceso_bloque_entero);
+                int operacion_read = read_bloque_logico_archivo(ruta_file_a_leer,ruta_tag_a_leer,numero_bloque_logico,&contenido_a_leer,retardo_acceso_bloque_entero,block_size);
                 pthread_mutex_unlock(&mutex_filesystem);
 
                 switch(operacion_read)
@@ -485,10 +485,7 @@ void* manejar_worker(void *arg) {
 
                     t_paquete* paquete_read = crear_paquete(READ_COMPLETADO);
 
-                    int len_contenido_read = strlen(contenido_a_leer);
-
-                    agregar_a_paquete(paquete_read,&len_contenido_read,sizeof(int));
-                    agregar_a_paquete(paquete_read,contenido_a_leer,len_contenido_read);
+                    agregar_a_paquete(paquete_read,contenido_a_leer,block_size);
 
                     enviar_paquete(paquete_read,socket_worker);
 

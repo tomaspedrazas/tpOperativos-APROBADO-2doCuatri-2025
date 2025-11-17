@@ -24,6 +24,9 @@ int cantidad_frames; //tam_memoria/tam_pagina
 void* memoria_principal; //unico malloc
 t_frame* tabla_frames;
 t_list* tablas_queries;
+t_list* tabla_file_tags_global;
+int puntero_clock = 0;
+
 
 bool finalizo;//para ver si una query tuvo error o solicitud de desalojo
 
@@ -138,7 +141,13 @@ void gestionar_master()
 
             log_info(logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", query_recibida->id_query, query_recibida->path_query);
             finalizo = false;
-            gestionar_query(query_recibida);
+
+            t_gestion_query *files_de_query = obtener_o_crear_tabla_query(query_recibida->id_query); //Se agrega la tabla para la Query recibida
+            
+
+            gestionar_query(query_recibida,files_de_query);
+
+
             
             log_info(logger, "El PC de la Query con id: %d, luego de ejecutar es: %d.", query_recibida->id_query, query_recibida->pc_query);
 
@@ -279,7 +288,7 @@ t_query* deserializar_query(t_buffer* buffer){
     return query; 
 }
 
-void gestionar_query(t_query *query){
+void gestionar_query(t_query *query,t_gestion_query* files_query){
     size_t tamanio_path_unido = strlen(query->path_query) + strlen(path_scripts);
     char *path_archivo = malloc(tamanio_path_unido);
     strcpy(path_archivo, path_scripts);
@@ -304,7 +313,7 @@ void gestionar_query(t_query *query){
         }
         log_info(logger, "Se leyo la linea: %s", linea);
 
-        procesar_instruccion(query, linea);
+        procesar_instruccion(query, linea,files_query);
 
         //verificacion de solicitud de desalojo
         op_code op_desalojo_master = recibir_desalojo_master(conexion_master);

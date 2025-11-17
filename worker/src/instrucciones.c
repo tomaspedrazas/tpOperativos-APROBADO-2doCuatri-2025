@@ -1,6 +1,6 @@
 #include <instrucciones.h>
 
-void procesar_instruccion(t_query *query, char *linea){
+void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_query){
     //estructura la linea en una t_instruccion
     t_instruccion* instruccion = generar_instruccion(linea);
 
@@ -36,9 +36,21 @@ void procesar_instruccion(t_query *query, char *linea){
         eliminar_paquete(paquete_con_file_a_enviar);
         
         if(respuesta_storage(conexion_storage, query) == 1){
+        
+            t_file_tag_gestion* ft_global = obtener_o_crear_file_tag_global(archivo_a_crear, tag);
+            list_add(tabla_file_tags_global, ft_global);
+
+            t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
+            t_file_tag_gestion* ft_query = obtener_o_crear_file_tag(tabla_q, archivo_a_crear, tag);
+            list_add(tabla_q->files_en_uso, ft_query);
+
             log_info(logger, "## Query %d: - Instrucción realizada: CREATE", query->id_query);
             query->pc_query += 1;
         }
+
+        //free(archivo_a_crear);
+        //free(tag);
+        //free(parametro);
 
         break;
     }
@@ -80,13 +92,86 @@ void procesar_instruccion(t_query *query, char *linea){
 
         eliminar_paquete(paquete_con_file_a_enviar);
 
-        log_info(logger, "## Query %d: - Instrucción realizada: TRUNCATE", query->id_query);
+        if(respuesta_storage(conexion_storage, query) == 1){
+            log_info(logger, "## Query %d: - Instrucción realizada: TRUNCATE", query->id_query);
+            query->pc_query += 1;
+        }
+
+
+
     break;
     }
     case WRITE:{
+
+        char *parametro1 = strdup(instruccion->valor1);
+        char *archivo_a_escribir = strtok(parametro1, ":");
+        char *tag_a_escribir = strtok(NULL, ":");
+
+        char *direccion_base = string_duplicate(instruccion->valor2);
+        
+    
+        char *valor_a_escribir = string_duplicate(instruccion->valor3);
+
+        log_info(logger,"Se recibio la instruccion WRITE relacionada al FILE:TAG %s:%s,escribiendo en la direccion base %s el valor %s",archivo_a_escribir,tag_a_escribir,direccion_base,valor_a_escribir);
+        
+        t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
+        t_file_tag_gestion* ft = obtener_o_crear_file_tag(tabla_q, archivo_a_escribir, tag_a_escribir);
+
+        int base = atoi(direccion_base);
+        char* buffer = string_duplicate(valor_a_escribir);
+        int bytes_a_escribir = string_length(buffer);
+
+
+        int pagina_inicial = base / tam_pagina; //pagina sobre la que se arranca a buscar
+        int offset_inicial = base % tam_pagina; //offset de la direccion enviada
+        int pagina_final = (base + bytes_a_escribir - 1) / tam_pagina;
+
+        int escrito = 0;
+
+        for(int num_pag = pagina_inicial; num_pag <= pagina_final; num_pag++) {
+
+        // 1) Garantiza que la página exista y esté cargada
+        t_pagina* pag = obtener_o_crear_pagina_global(ft, num_pag,query,conexion_storage);
+
+        int offset = (num_pag == pagina_inicial) ? offset_inicial : 0;
+        int espacio_disp = tam_pagina - offset;
+
+        int escribir_ahora = (bytes_a_escribir - escrito < espacio_disp)
+                           ? (bytes_a_escribir - escrito)
+                           : espacio_disp;
+
+        // 2) Dirección física real del frame donde escribir
+        void* direccion_fisica = frame_address(pag->frame_asignado);
+
+        // 3) Escritura real en memoria interna
+        memcpy((char*)direccion_fisica + offset,
+        buffer + escrito,
+        escribir_ahora);
+
+        // 4) Marcar página modificada (dirty)
+        tabla_frames[pag->frame_asignado].bit_modificado = true;
+        tabla_frames[pag->frame_asignado].bit_uso = true;
+        pag->bit_presencia = true; // está en memoria
+
+        if(strcmp(algoritmo_reemplazo, "LRU") == 0) {
+        tabla_frames[pag->frame_asignado].timestamp_lru = get_timestamp_ms();
+        }
+
+    // 5) Avanzar el contador de bytes escritos
+        escrito += escribir_ahora;
+        }
+
+
         
         //TODO, ver el tema de paginas y memoria interna
         log_info(logger, "## Query %d: - Instrucción realizada: WRITE", query->id_query);
+
+        free(parametro1);
+        free(archivo_a_escribir);
+        free(tag_a_escribir);
+        free(direccion_base);
+        free(valor_a_escribir);
+
         break;
     }
     case READ:{
@@ -368,3 +453,202 @@ bool respuesta_storage(int conexion_storage, t_query *query){
             break; 
     }*/
 }
+
+bool enviar_write_a_storage(char* file,char* tag,int nro_pagina,void* buffer,int tam_pagina,t_query* query,int conexion_storage){
+
+    t_paquete* paquete_con_write_a_enviar = crear_paquete(WRITE_FILE);
+
+    int len_file = string_length(file);
+
+    //Agrego FILE a paquete
+
+    agregar_a_paquete(paquete_con_write_a_enviar,&len_file,sizeof(int));
+
+    agregar_a_paquete(paquete_con_write_a_enviar,file,len_file);
+
+    int len_tag = string_length(tag);
+
+    //Agrego TAG a paquete
+
+    agregar_a_paquete(paquete_con_write_a_enviar,&len_tag,sizeof(int));
+
+    agregar_a_paquete(paquete_con_write_a_enviar,tag,len_file);
+
+
+    //Agrego numero de pagina a paquete
+
+    agregar_a_paquete(paquete_con_write_a_enviar,&nro_pagina,sizeof(int));
+
+    //Agrego contenido a paquete 
+
+    char* contenido = (char*) buffer;
+
+    log_info(logger,"El contenido a escribir en STORAGE es: %s ",contenido);
+
+    int len_contenido = string_length(contenido);
+
+    agregar_a_paquete(paquete_con_write_a_enviar,&len_contenido,sizeof(int));
+
+    agregar_a_paquete(paquete_con_write_a_enviar,contenido,len_contenido);
+
+    //Agrego id_query a paquete 
+
+    agregar_a_paquete(paquete_con_write_a_enviar,&query->id_query,sizeof(int));
+
+    enviar_paquete(paquete_con_write_a_enviar,conexion_storage);
+
+
+    if(respuesta_storage(conexion_storage, query) == 1){
+            log_info(logger,"Se realizo el WRITE en STORAGE y se actualizo la pagina %d en el FILE:TAG - %s:%s",nro_pagina,file,tag);
+            return true;
+        }
+
+    else{
+
+        return false;
+
+        }
+
+
+}
+
+bool enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_query* query,int conexion_storage,int tamanio_pagina){
+
+    t_paquete* paquete_con_read_a_enviar = crear_paquete(READ_FILE);
+
+    //Agregar nombre FILE a paquete
+
+    int len_file = string_length(file);
+
+    agregar_a_paquete(paquete_con_read_a_enviar,&len_file,sizeof(int));
+    agregar_a_paquete(paquete_con_read_a_enviar,file,len_file);
+
+    //Agregar nombre TAG a paquete
+
+    int len_tag = string_length(tag);
+
+    agregar_a_paquete(paquete_con_read_a_enviar,&len_tag,sizeof(int));
+    agregar_a_paquete(paquete_con_read_a_enviar,tag,len_tag);
+
+    //Agregar nro pagina- bloque logico a buscar en STORAGE en paquete 
+
+    agregar_a_paquete(paquete_con_read_a_enviar,&nro_pagina,sizeof(int));
+
+    //Agregar id query en paquete
+
+    agregar_a_paquete(paquete_con_read_a_enviar,&query->id_query,sizeof(int));
+
+    enviar_paquete(paquete_con_read_a_enviar,conexion_storage);
+
+    //Recibir datos desde STORAGE 
+
+    op_code codigo_a_recibir_desde_storage = recibir_codigo_operacion(conexion_storage);
+
+    if(codigo_a_recibir_desde_storage == READ_COMPLETADO){
+
+        bool respuesta_storage = recibir_contenido_pagina_desde_storage(&destino,conexion_storage,tamanio_pagina,nro_pagina);
+
+        if (respuesta_storage == false)
+        {
+            return false;
+        }
+        
+        else {
+
+         return true;
+
+        }
+
+    }
+
+    else{
+
+
+        return false;
+
+    }
+
+}
+
+bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storage,int tamanio_pagina,int numero_pagina){
+
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    
+    if (!paquete) {
+        log_error(logger, "Fallo al reservar memoria para paquete.");
+        return false;
+    }
+    paquete->codigo_operacion = READ_COMPLETADO;
+
+    paquete->buffer = malloc(sizeof(t_buffer));
+    if (!paquete->buffer) {
+        log_error(logger, "Fallo al reservar memoria para buffer.");
+        free(paquete);
+        return false;
+    }
+
+    size_t size_tmp = 0;
+    int size_recv = recv(conexion_storage, &size_tmp, sizeof(size_t), MSG_WAITALL);
+    paquete->buffer->size = size_tmp;
+    if (size_recv <= 0) {
+        log_error(logger, "[WORKER] Error al recibir tamaño del buffer");
+        free(paquete->buffer);
+        free(paquete);
+        return false;
+    }
+
+    log_info(logger, "[WORKER] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
+
+    paquete->buffer->stream = malloc(paquete->buffer->size);
+    if (!paquete->buffer->stream) {
+        log_error(logger, "[WORKER] Falla al reservar memoria para stream. Size: %zu", paquete->buffer->size);
+        free(paquete->buffer);
+        free(paquete);
+        return false;
+    }
+
+    int bytes_stream = recv(conexion_storage, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
+    if (bytes_stream <= 0) {
+        log_error(logger, "[WORKER] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
+        return false;
+    }
+
+    if (bytes_stream != tamanio_pagina)
+    {
+        log_warning(logger, "[WORKER] Storage devolvió %d bytes, se esperaban %d", bytes_stream, tam_pagina);
+        return false;
+    }
+
+    if (bytes_stream == tamanio_pagina)
+    {
+        log_info(logger,"[WORKER] Página %d leída de Storage: %d bytes recibidos",
+             numero_pagina,bytes_stream);
+
+             return true;
+    }
+
+    else {
+
+        return false;
+
+    
+    }
+    
+    /*
+
+    log_info(logger,"Recibe los bytes del buffer del paquete al recibir TRUNCATE");
+
+    void* stream = paquete->buffer->stream;
+    int offset = 0;
+
+    memcpy(*contenido, stream + offset,tamanio_pagina);
+
+    log_info(logger,"Se recibieron los datos desde STORAGE con el contenido del bloque logico asociado a la pagina");
+
+    */
+
+}
+

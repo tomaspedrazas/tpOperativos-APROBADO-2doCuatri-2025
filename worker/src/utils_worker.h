@@ -40,8 +40,10 @@ extern int cantidad_frames; // tam_memoria/tam_pagina
 extern void* memoria_principal; //unico malloc
 extern t_frame* tabla_frames;
 extern t_list* tablas_queries;
+extern t_list* tabla_file_tags_global;
 
 extern bool finalizo;
+extern int puntero_clock;
 
 void* conectar_master();
 void* conectar_storage();
@@ -53,7 +55,7 @@ void gestionar_master();
 char *recibir_path_query_de_master(int conexion_master);
 t_query *recibir_query_de_master(int conexion_master);
 t_query* deserializar_query(t_buffer* buffer);
-void gestionar_query(t_query* query);
+void gestionar_query(t_query* query,t_gestion_query* files_query);
 op_code recibir_desalojo_master(int conexion_master);
 
 #endif

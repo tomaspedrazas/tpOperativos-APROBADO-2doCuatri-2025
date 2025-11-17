@@ -350,7 +350,7 @@ int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_fi
 }
 
 
-int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero){
+int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,void** contenido_a_leer,int retardo_acceso_bloque_entero,int block_size){
 
     if(!existe_directorio(ruta_file_a_leer)){
 
@@ -377,10 +377,10 @@ int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int 
 
     log_info(logger,"Se debe retornar el contenido del bloque logico %d que se buscara en la ruta %s",numero_bloque_logico,ruta_a_leer_bloque_logico);
 
-    *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico);
+    *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico,(size_t) block_size);
 
     if (contenido_a_leer != NULL) {
-    printf("Contenido del bloque:\n%s\n", *contenido_a_leer);
+    printf("Contenido del bloque:\n%s\n", (char*) contenido_a_leer);
     free(contenido_a_leer);
     free(ruta_a_leer_bloque_logico);
     return 16;
@@ -406,45 +406,39 @@ char* nombre_bloque_logico(int numero_bloque) {
 }
 
 
-char* leer_bloque_logico(char* ruta_bloque_logico) {
+void* leer_bloque_logico(char* ruta_bloque_logico, size_t tam_pagina) {
+
     char ruta_real[PATH_MAX];
 
-    // Obtener la ruta real del archivo al que apunta el hard link
     if (realpath(ruta_bloque_logico, ruta_real) == NULL) {
-        perror("Error al resolver la ruta real del bloque lógico");
+        log_error(logger,"Error al resolver la ruta real");
         return NULL;
     }
 
-    FILE* archivo = fopen(ruta_real, "r");
+    FILE* archivo = fopen(ruta_real, "rb");
     if (!archivo) {
-        perror("No se pudo abrir el bloque físico referenciado");
+        log_error(logger,"No se pudo abrir el bloque físico");
         return NULL;
     }
 
-    // Determinar tamaño del archivo
-    fseek(archivo, 0, SEEK_END);
-    long tamanio = ftell(archivo);
-    rewind(archivo);
-
-    if (tamanio <= 0) {
-        fclose(archivo);
-        return strdup(""); // Bloque vacío
-    }
-
-    // Reservar memoria para leer el contenido
-    char* contenido = malloc(tamanio + 1);
-    if (!contenido) {
-        perror("Error al reservar memoria para leer el bloque");
+    // Reservar un buffer EXACTO del tamaño de página
+    void* buffer = malloc(tam_pagina);
+    if (!buffer) {
+        log_error(logger,"malloc");
         fclose(archivo);
         return NULL;
     }
 
-    // Leer contenido completo
-    fread(contenido, 1, tamanio, archivo);
-    contenido[tamanio] = '\0';
+    // Leer hasta tam_pagina bytes (puede leer menos si el archivo es corto)
+    size_t leidos = fread(buffer, 1, tam_pagina, archivo);
+
+    // Si el archivo tiene menos bytes → rellenar con ceros
+    if (leidos < tam_pagina) {
+        memset(buffer + leidos, 0, tam_pagina - leidos);
+    }
 
     fclose(archivo);
-    return contenido; // ⚠️ El caller debe liberar con free(contenido)
+    return buffer;     // el caller debe hacer free()
 }
 
 

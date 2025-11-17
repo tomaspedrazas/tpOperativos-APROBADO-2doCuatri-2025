@@ -31,9 +31,9 @@ void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio
 int taggear_archivo(char* ruta_file_origen,char* ruta_tag_origen,char* nombre_file_destino,char* tag_file_destino);
 
 
-int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero);
+int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,void** contenido_a_leer,int retardo_acceso_bloque_entero,int block_size);
 char* nombre_bloque_logico(int numero_bloque);
-char* leer_bloque_logico(char* ruta_bloque_logico);
+void* leer_bloque_logico(char* ruta_bloque_logico, size_t tamanio_out);
 
 int escribir_bloque_logico_archivo(char* ruta_file_a_escribir,char* ruta_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,char* ruta_bitmap,int cantidad_bloques,int query_id,char* contenido_a_escribir,int tamanio_bloque);
 bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const char* ruta_bloque_fisico_cero);
