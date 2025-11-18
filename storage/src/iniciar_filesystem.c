@@ -140,39 +140,40 @@ void armar_archivo_bitmap_nuevo(){
 
 void armar_archivo_hash_index_nuevo(){
 
-    printf("Armamos el archivo de blocks_hash_index.config \n");
+      printf("Armamos el archivo de blocks_hash_index.config (solo block0000)\n");
 
-    archivo_hash_index = fopen(ruta_archivo_hash_index,"w+");
-
+    FILE* archivo_hash_index = fopen(ruta_archivo_hash_index, "w+");
     if (archivo_hash_index == NULL) {
-        perror("Error creando archivo de hash_index");
+        log_error(logger,"Error creando archivo de hash_index");
         exit(EXIT_FAILURE);
     }
 
-    crear_lista_bloques(cantidad_bloques);
+    // Crear estructura del bloque físico 0
+    t_bloque_fisico* bloque = malloc(sizeof(t_bloque_fisico));
 
-    for(int i=0;i<list_size(lista_bloques);i++){
-
-     t_bloque_fisico* bloque = malloc(sizeof(t_bloque_fisico));
-
-    // Nombre
     bloque->nombre = malloc(16);
-    snprintf(bloque->nombre, 16, "block%04d", i);
+    snprintf(bloque->nombre, 16, "block%04d", 0);
 
-    // Stream distinto basado en el nombre
+    // Generamos un contenido para el bloque (puede ser su nombre mismo)
     bloque->tamanio = strlen(bloque->nombre);
     bloque->stream = malloc(bloque->tamanio);
     memcpy(bloque->stream, bloque->nombre, bloque->tamanio);
 
-
-    // Hash MD5 del contenido del bloque
+    // Calcular el hash MD5
     bloque->hash = crypto_md5(bloque->stream, bloque->tamanio);
 
+    // Escribir la línea en el archivo
     fprintf(archivo_hash_index, "%s=%s\n", bloque->hash, bloque->nombre);
-
-    }
+    fflush(archivo_hash_index);
 
     fclose(archivo_hash_index);
+
+    printf("Archivo blocks_hash_index.config creado correctamente con block0000\n");
+
+    // Liberar memoria
+    free(bloque->stream);
+    free(bloque->nombre);
+    free(bloque);
 
 
 }

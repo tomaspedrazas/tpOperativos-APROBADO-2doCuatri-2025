@@ -52,12 +52,11 @@ string_append(&ruta_tag,"/BASE");
 
 t_tag* tag_inicial =  malloc(sizeof(t_tag));
 
-tag_inicial = crear_tag_inicial(ruta_tag,tamanio_bloque);
+tag_inicial = crear_tag_inicial(ruta_tag,tamanio_bloque,cantidad_bloques);
 
 archivo_inicial->tags_archivo = list_create();
 
 list_add(archivo_inicial->tags_archivo,tag_inicial);
-
 
 crear_archivo_inicial_en_directorio_files(archivo_inicial,tag_inicial,cantidad_bloques,ruta_del_bitmap,ruta_del_primer_bloque,tamanio_bloque);
 
@@ -68,7 +67,7 @@ free(archivo_inicial);
 
 }
 
-t_tag* crear_tag_inicial(char* ruta_tag,int tamanio_bloque){
+t_tag* crear_tag_inicial(char* ruta_tag,int tamanio_bloque,int cantidad_bloques){
 
 t_tag* tag_archivo_inicial = malloc(sizeof(t_tag));
 
@@ -76,17 +75,27 @@ tag_archivo_inicial->nombre_tag = malloc(strlen(ruta_tag) + 1); // +1 para el '\
 
 strcpy(tag_archivo_inicial->nombre_tag,ruta_tag); //Completar nombre tag en estructura tag
 
+log_info(logger,"Pasa despues de asignar el nombre del TAG inicial");
+
 tag_archivo_inicial->estado = COMMITED; //Agregar estado en el TAG 
 
 tag_archivo_inicial->tamanio = tamanio_bloque;
 
+log_info(logger,"Pasa despues de asignar el tamanio del TAG inicial");
+
 //list_add_in_index(tag_archivo_inicial->bloques_fisicos_asociados,0,&(lista_bloques[0])); //Agregar bloque en la posicion 0
 
+crear_lista_bloques(cantidad_bloques);
+
+
 t_bloque_fisico* bloque_fisico_asociado = malloc(sizeof(t_bloque_fisico));
+
 
 bloque_fisico_asociado = list_get(lista_bloques,0);
 
 tag_archivo_inicial->bloques_fisicos_asociados = list_create();
+
+log_info(logger,"Crea la lista para asignar los bloques fisicos");
 
 list_add_in_index(tag_archivo_inicial->bloques_fisicos_asociados, 0, bloque_fisico_asociado);
 
@@ -171,7 +180,7 @@ void generar_metadata_config(const char* directorio, t_tag* tag) {
     }
 
     // Escribimos TAMAÑO
-    fprintf(archivo, "TAMAÑO=%zu\n", tag->tamanio);
+    fprintf(archivo, "TAMANIO=%zu\n", tag->tamanio);
 
     // Escribimos BLOCKS en formato [x,y,z]
     fprintf(archivo, "BLOCKS=[");
@@ -325,13 +334,10 @@ int crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retar
 
     pthread_mutex_lock(&mutex_filesystem);
      // Crear el directorio del archivo
-    usleep(retardo_operacion_entero * 1000);
     crear_directorio_si_no_existe(ruta_archivo);
     // Crear el directorio del tag
-    usleep(retardo_operacion_entero * 1000);
     crear_directorio_si_no_existe(ruta_tag);
     // Genera el metadata.config dentro de la ruta del tag
-    usleep(retardo_operacion_entero * 1000);
     generar_metadata_config_archivo_nuevo(ruta_tag,tag_a_crear);
     pthread_mutex_unlock(&mutex_filesystem);
 
@@ -375,7 +381,7 @@ if (!directorio || !tag) return;
     }
 
     // Escribimos TAMAÑO
-    fprintf(archivo, "TAMAÑO=%zu\n", tag->tamanio);
+    fprintf(archivo, "TAMANIO=%zu\n", tag->tamanio);
 
     // Escribimos BLOCKS en formato [x,y,z]
     fprintf(archivo, "BLOCKS=[]\n");
@@ -394,6 +400,79 @@ bool eliminar_hard_link(char* ruta_bloque_logico) {
         return false;
     }
     return true;
+}
+
+int obtener_numero_bloque_logico(const char* ruta_bloque_logico) {
+    // Buscar el último '/'
+    const char* nombre_archivo = strrchr(ruta_bloque_logico, '/');
+    if (nombre_archivo == NULL)
+        nombre_archivo = ruta_bloque_logico;  // No hay '/', usar todo el string
+    else
+        nombre_archivo++;  // Avanzar después del '/'
+
+    // Copiar el número antes del ".dat"
+    char numero_str[32];
+    strncpy(numero_str, nombre_archivo, sizeof(numero_str));
+    numero_str[sizeof(numero_str) - 1] = '\0';
+
+    // Buscar el punto y cortarlo
+    char* punto = strchr(numero_str, '.');
+    if (punto != NULL)
+        *punto = '\0';
+
+    // Convertir a entero
+    return atoi(numero_str);
+}
+
+
+int obtener_numero_bloque_fisico(const char* ruta_bloque_logico, const char* ruta_bloques_fisicos) {
+    struct stat info_link;
+    if (stat(ruta_bloque_logico, &info_link) == -1) {
+        perror("Error obteniendo info del bloque lógico con stat");
+        return -1;
+    }
+
+    DIR* dir = opendir(ruta_bloques_fisicos);
+    if (!dir) {
+        perror("Error abriendo directorio de bloques físicos");
+        return -1;
+    }
+
+    struct dirent* entry;
+    struct stat info_fisico;
+    int numero_bloque_fisico = -1;
+
+    // Recorremos todos los archivos en el directorio de bloques físicos
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_type == DT_REG && string_ends_with(entry->d_name, ".dat")) {
+            char ruta_bloque_fisico[PATH_MAX];
+            snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico), "%s/%s", ruta_bloques_fisicos, entry->d_name);
+
+            if (stat(ruta_bloque_fisico, &info_fisico) == -1)
+                continue;
+
+            // Comparamos los inodos → si coinciden, es el mismo archivo físico
+            if (info_fisico.st_ino == info_link.st_ino) {
+                // El nombre del bloque físico suele ser "blockXXXX.dat"
+                const char* ptr_num = strstr(entry->d_name, "block");
+                if (ptr_num) {
+                    numero_bloque_fisico = atoi(ptr_num + 5);  // salta "block"
+                } else {
+                    // Si no contiene "block", quitamos la extensión y convertimos igual
+                    char base[256];
+                    strncpy(base, entry->d_name, sizeof(base));
+                    base[sizeof(base) - 1] = '\0';
+                    char* punto = strrchr(base, '.');
+                    if (punto) *punto = '\0';
+                    numero_bloque_fisico = atoi(base);
+                }
+                break; // encontrado
+            }
+        }
+    }
+
+    closedir(dir);
+    return numero_bloque_fisico;
 }
 
 

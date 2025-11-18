@@ -2,27 +2,27 @@
 
 #define MAX_WORKERS 10
 
-typedef struct
-{
-    int socket;
-    bool ocupado;
-    int pc;
-    int identificador;
-} worker;
-
 int servidor_master;
 pthread_mutex_t worker_mutex = PTHREAD_MUTEX_INITIALIZER;
 worker array_workers[MAX_WORKERS];
 int cantidad_workers = 0;
 cola_queries_t cola_queries = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
+workers_desocupados_t workers_desocupados = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
 sem_t semaforo_queries; // Semáforo para bloquear cuando no hay queries
+sem_t semaforo_workers_desocupados; // Semáforo para bloquear cuando no hay workers disponibles
 
 int contador_querys = 0;
 
 void conexiones_master()
 {
-    // Inicializar el semáforo (comienza en 0 - bloqueado)
+    // Inicializar el semáforo de queries pendientes (comienza en 0 - bloqueado)
     sem_init(&semaforo_queries, 0, 0);
+    sem_init(&semaforo_workers_desocupados, 0, 0);
+
+    // Inicializar la estructura de workers desocupados
+    workers_desocupados.capacity = MAX_WORKERS;
+    workers_desocupados.workers_desocupados = malloc(sizeof(worker*) * MAX_WORKERS);
+    workers_desocupados.count = 0;
 
     servidor_master = iniciar_servidor(puerto_escucha);
 
@@ -45,6 +45,7 @@ void *aceptar_conexiones_master(void *arg)
         cod_operacion = recibir_codigo_operacion(socket_cliente);
         switch (cod_operacion)
         {
+        // En caso que se conecte un query control
         case QUERY_CONTROL_HANDSHAKE:
             log_info(logger, "Se conectó el Query Control");
 
@@ -52,10 +53,11 @@ void *aceptar_conexiones_master(void *arg)
             recibir_paquete_vacio(socket_cliente);
 
             pthread_t hilo_gestion_master;
-            pthread_create(&hilo_gestion_master, NULL, manejar_master, socket_cliente);
+            pthread_create(&hilo_gestion_master, NULL, manejar_query_control, (void*)(intptr_t)socket_cliente);
             pthread_detach(hilo_gestion_master);
             break;
 
+        // En caso que se conecte un worker
         case WORKER_MASTER_HANDSHAKE:
             log_info(logger, "Se conectó un Worker");
 
@@ -65,7 +67,7 @@ void *aceptar_conexiones_master(void *arg)
             enviar_ok(WORKER_MASTER_HANDSHAKE, socket_cliente);
             registrar_worker(socket_cliente);
             pthread_t hilo_gestion_worker;
-            pthread_create(&hilo_gestion_worker, NULL, manejar_worker, socket_cliente);
+            pthread_create(&hilo_gestion_worker, NULL, manejar_worker, (void*)(intptr_t)socket_cliente);
             pthread_detach(hilo_gestion_worker);
             break;
 
@@ -76,9 +78,9 @@ void *aceptar_conexiones_master(void *arg)
     }
 }
 
-void *manejar_master(void *arg)
+void* manejar_query_control(void *arg)
 {
-    int socket_cliente = (int)arg;
+    int socket_cliente = (int)(intptr_t)arg;
     op_code codigo_operacion = recibir_codigo_operacion(socket_cliente);
     switch (codigo_operacion)
     {
@@ -94,7 +96,7 @@ void *manejar_master(void *arg)
 
         if (query != NULL)
         {
-            enviar_query_a_worker(query);
+            agregar_query_a_cola(query);
         }
         break;
 
@@ -103,13 +105,11 @@ void *manejar_master(void *arg)
         close(socket_cliente);
         break;
     }
-
-    return NULL;
 }
 
 void *manejar_worker(void *arg)
 {
-    int socket_cliente = (int)arg;
+    int socket_cliente = (int)(intptr_t)arg;
     while(true){
         procesar_queries_pendientes();
     }
@@ -130,6 +130,11 @@ void registrar_worker(int socket_cliente)
         cantidad_workers++;
 
         pthread_mutex_unlock(&worker_mutex);
+        pthread_mutex_lock(&workers_desocupados.mutex);
+        workers_desocupados.workers_desocupados[workers_desocupados.count] = &array_workers[cantidad_workers - 1];
+        workers_desocupados.count++;
+        pthread_mutex_unlock(&workers_desocupados.mutex);
+        sem_post(&semaforo_workers_desocupados);
     }
     else
     {
@@ -185,44 +190,10 @@ t_query *recibir_query_del_control(int socket_cliente)
         query_recibida->pc_query = 0;
         query_recibida->longitud_path = strlen(query_recibida->path_query);
 
+        query_recibida->estado = READY;
+
         return query_recibida;
     }
-}
-
-bool enviar_query_a_worker(t_query* query)
-{
-    log_info(logger, "Intentando enviar query a un Worker.");
-
-    int worker_index = encontrar_worker_disponible();
-    if (worker_index != -1)
-    {
-        enviar_a_worker_especifico(worker_index, query);
-        return true;
-    }
-
-    // No hay workers disponibles, agregar a cola y señalizar el semáforo
-    log_warning(logger, "No hay Workers disponibles, agregando query a cola pendiente: %d", query->id_query);
-    
-    pthread_mutex_lock(&cola_queries.mutex);
-    
-    // Expandir la cola si es necesario
-    if (cola_queries.count >= cola_queries.capacity) {
-        cola_queries.capacity = (cola_queries.capacity == 0) ? 10 : cola_queries.capacity * 2;
-        cola_queries.queries_pendientes = realloc(cola_queries.queries_pendientes, 
-                                                 cola_queries.capacity * sizeof(t_query*));
-    }
-    
-    // Agregar la query a la cola de queries pendientes
-    cola_queries.queries_pendientes[cola_queries.count] = query;
-    cola_queries.count++;
-    
-    pthread_mutex_unlock(&cola_queries.mutex);
-    
-    // Señalizar que hay una query pendiente
-    sem_post(&semaforo_queries);
-    
-    log_info(logger, "Query agregada a cola pendiente. Total queries: %d", cola_queries.count);
-    return false;
 }
 
 void procesar_queries_pendientes() {
@@ -241,15 +212,16 @@ void procesar_queries_pendientes() {
         // Buscar worker disponible
         int worker_index = encontrar_worker_disponible();
         if (worker_index != -1) {
-            // Enviar sin locks
-            enviar_a_worker_especifico(worker_index, query);
+
+            enviar_query_a_worker(worker_index, query);
             
             // Remover query de la cola
             for (int j = i; j < cola_queries.count - 1; j++) {
                 cola_queries.queries_pendientes[j] = cola_queries.queries_pendientes[j + 1];
             }
             cola_queries.count--;
-            free(query);
+            // TODO: Don't free query here - worker might still need it
+            // free(query); 
             // No incrementar i porque removimos un elemento
         } else {
             // No hay workers disponibles, salir del loop
@@ -264,30 +236,80 @@ void procesar_queries_pendientes() {
 // Busca un worker disponible y lo marca como ocupado
 int encontrar_worker_disponible()
 {
-    pthread_mutex_lock(&worker_mutex);
-    for (int i = 0; i < cantidad_workers; i++)
-    {
-        if (!array_workers[i].ocupado)
-        {
-            array_workers[i].ocupado = true;
-            pthread_mutex_unlock(&worker_mutex);
-            return i; // Retorna el índice del worker
-        }
+    sem_wait(&semaforo_workers_desocupados);
+    pthread_mutex_lock(&workers_desocupados.mutex);
+    
+    if (workers_desocupados.count == 0) {
+        pthread_mutex_unlock(&workers_desocupados.mutex);
+        return encontrar_worker_disponible();
     }
+    
+    // Tomar el último worker disponible
+    worker *worker_disp = workers_desocupados.workers_desocupados[workers_desocupados.count - 1];
+    workers_desocupados.count--;
+    
+    pthread_mutex_unlock(&workers_desocupados.mutex);
+    
+    // Marcar como ocupado
+    pthread_mutex_lock(&worker_mutex);
+    worker_disp->ocupado = true;
     pthread_mutex_unlock(&worker_mutex);
-    return -1; // No hay workers disponibles
+    
+    // Retornar índice del worker en array_workers
+    return worker_disp - array_workers;
 }
 
-void enviar_a_worker_especifico(int worker_index, t_query *query) {
-    //TODO, mandar query completa en vez de solo cadena
+void enviar_query_a_worker(int worker_index, t_query *query) {
+
     t_paquete *paquete = crear_paquete(ENVIAR_QUERY_MASTER_WORKER);
+
+    // Armar el paquete
     int tamanio_path = query->longitud_path;
     agregar_a_paquete(paquete, &query->id_query, sizeof(int));
     agregar_a_paquete(paquete, &query->pc_query, sizeof(int));
     agregar_a_paquete(paquete, &tamanio_path, sizeof(int));
     agregar_a_paquete(paquete, query->path_query, tamanio_path);
+
+    // Cambiar el estado de la query
+    query->estado = EXEC;
+
+    // Enviar el paquete al worker
     enviar_paquete(paquete, array_workers[worker_index].socket);
+    recibir_reenviar_mensajes(array_workers[worker_index].socket);
     eliminar_paquete(paquete);
 
     log_info(logger, "Se envió el query N°%d al Worker %d", query->id_query, array_workers[worker_index].identificador);
+}
+
+void agregar_query_a_cola(t_query *query) {
+    pthread_mutex_lock(&cola_queries.mutex);
+    
+    // Inicializar la cola si es necesario
+    if (cola_queries.queries_pendientes == NULL) {
+        cola_queries.capacity = 100; // Capacidad inicial
+        cola_queries.queries_pendientes = malloc(sizeof(t_query*) * cola_queries.capacity);
+        cola_queries.count = 0;
+    }
+    
+    // Expandir la cola si es necesario
+    if (cola_queries.count >= cola_queries.capacity) {
+        cola_queries.capacity *= 2;
+        cola_queries.queries_pendientes = realloc(cola_queries.queries_pendientes, 
+                                                  sizeof(t_query*) * cola_queries.capacity);
+    }
+    
+    // Agregar la query a la cola
+    cola_queries.queries_pendientes[cola_queries.count] = query;
+    cola_queries.count++;
+    
+    pthread_mutex_unlock(&cola_queries.mutex);
+    
+    // Señalizar que hay una nueva query disponible
+    sem_post(&semaforo_queries);
+    
+    log_info(logger, "Query %d agregada a la cola. Total en cola: %d", query->id_query, cola_queries.count);
+}
+
+void recibir_reenviar_mensajes(int socket_worker){
+    // Esta función recibe las lecturas del worker y las reenvía al query control, además de esperar la finalización de la query
 }

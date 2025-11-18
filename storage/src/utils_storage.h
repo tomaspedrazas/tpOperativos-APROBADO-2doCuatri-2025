@@ -17,6 +17,9 @@
 #include <semaforos_storage.h>
 #include <creacion_files.h>
 #include <manejo_files.h>
+#include <tag_file.h>
+#include <unistd.h>
+#include <eliminar_tag.h>
 
 
 extern char* puerto_escucha_storage;
@@ -64,5 +67,10 @@ void recibir_operacion_tag(char** nombre_file_origen,char** nombre_tag_origen,ch
 void recibir_operacion_read(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* numero_bloque_logico,int* query_id,int socket_worker);
 
 void recibir_operacion_write(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* numero_bloque_logico,int* query_id,int socket_worker,char** contenido_a_escribir);
+
+void recibir_operacion_delete(char** nombre_file_a_leer,char** nombre_tag_a_leer,int* query_id,int socket_worker);
+
+void recibir_operacion_commit(char** nombre_file_a_commitear,char** nombre_tag_a_commitear,int* query_id,int socket_worker);
+
 
 #endif
