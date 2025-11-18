@@ -224,6 +224,9 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
     tabla_frames[fidx].bit_uso = true;
     tabla_frames[fidx].bit_modificado = false;
     tabla_frames[fidx].timestamp_lru = get_timestamp_ms();
+
+    log_info(logger,"Se actualizaron los datos de la posicion en la tabla de frames en el frame %d",fidx);
+
     // id_query lo dejamos en -1 o lo podés setear desde el caller si corresponde:
     // tabla_frames[fidx].id_query = id_del_query_actual; // opcional
 

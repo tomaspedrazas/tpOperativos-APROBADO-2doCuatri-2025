@@ -475,10 +475,10 @@ void* manejar_worker(void *arg) {
                 log_info(logger,"Se recibe desde la Query: %d,con el nombre FILE:TAG %s:%s y el numero bloque logico a leer: %d",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
 
                 
-                char* contenido_a_leer = string_new();
+                void* contenido_a_leer = string_new();
 
-                
-                int operacion_read = read_bloque_logico_archivo(nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico,&contenido_a_leer,retardo_acceso_bloque_entero,query_id,ruta_archivo_files);
+                        
+                int operacion_read = read_bloque_logico_archivo(nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico,&contenido_a_leer,retardo_acceso_bloque_entero,query_id,ruta_archivo_files,block_size);
                 
 
                 switch(operacion_read)
@@ -954,20 +954,43 @@ void recibir_operacion_read(char** nombre_file_a_leer,char** nombre_tag_a_leer,i
     memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
     offset += sizeof(int);
 
-    char* nombre_archivo = malloc(nombre_archivo_len + 1);;
+    log_info(logger,"El largo del nombre archivo recibido en STORAGE al hacer READ es %d",nombre_archivo_len);
+
+    char* nombre_archivo = malloc(nombre_archivo_len + 1);
     memcpy(nombre_archivo, stream + offset,nombre_archivo_len);
-    offset += sizeof(nombre_archivo_len);
+    nombre_archivo[nombre_archivo_len] = '\0';
+    offset += nombre_archivo_len;
+
+    log_info(logger,"El nombre archivo recibido en STORAGE al hacer READ es %s",nombre_archivo);
+
+    log_info(logger,"El offset despues de deserializar el archivo es %d",offset);
 
     int nombre_tag_len;
     memcpy(&nombre_tag_len, stream + offset,sizeof(int));
     offset += sizeof(int);
 
+    log_info(logger,"El largo del nombre de TAG recibido en STORAGE al hacer READ es %d",nombre_tag_len);
+
+
+
     char* nombre_tag = malloc(nombre_tag_len + 1);
     memcpy(nombre_tag, stream + offset,nombre_tag_len);
-    offset += sizeof(nombre_tag_len);
+    nombre_tag[nombre_tag_len] = '\0'; 
+    offset += nombre_tag_len;
+
+    log_info(logger,"El  nombre de TAG recibido en STORAGE al hacer READ es %s",nombre_tag);
+
+    string_trim(&nombre_tag);
+
+    memcpy(numero_bloque_logico,stream + offset,sizeof(int));
+    offset += sizeof(int);
+
+    log_info(logger,"El  numero de bloque logico recibido en STORAGE al hacer READ es %d",*numero_bloque_logico);
 
     memcpy(query_id,stream + offset,sizeof(int));
     offset += sizeof(int);
+
+    log_info(logger,"El  nombre del QUERY_ID recibido en STORAGE al hacer READ es %d",*query_id);
 
     *nombre_file_a_leer = string_duplicate(nombre_archivo);
 

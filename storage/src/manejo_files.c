@@ -47,14 +47,6 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
     string_append(&ruta_bloques_fisicos,"/physical_blocks");
 
 
-
-    char* ruta_bitmap = string_duplicate(ruta_storage);
-    string_append(&ruta_bitmap,"/bitmap.bin");
-
-    char* ruta_bloques_fisicos = string_duplicate(ruta_storage);
-    string_append(&ruta_bloques_fisicos,"/physical_blocks");
-
-
     t_tag* tag_a_leer = malloc(sizeof(t_tag));
 
     tag_a_leer = leer_metadata_tag(ruta_tag_a_buscar,ruta_storage);
@@ -528,7 +520,7 @@ void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio
 
 
 
-int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,int numero_bloque_logico,char** contenido_a_leer,int retardo_acceso_bloque_entero,int query_id,char* ruta_archivo_files){
+int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,int numero_bloque_logico,void** contenido_a_leer,int retardo_acceso_bloque_entero,int query_id,char* ruta_archivo_files,int block_size){
 
     char* ruta_file_a_leer = string_duplicate(ruta_archivo_files);
     string_append(&ruta_file_a_leer,"/");
@@ -566,13 +558,13 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
     log_info(logger,"Se debe retornar el contenido del bloque logico %d que se buscara en la ruta %s",numero_bloque_logico,ruta_a_leer_bloque_logico);
 
     pthread_mutex_lock(&mutex_filesystem);
-    *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico);
+    *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico,(size_t) block_size);
     pthread_mutex_unlock(&mutex_filesystem);
 
     log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
 
     if (contenido_a_leer != NULL) {
-    printf("Contenido del bloque:\n%s\n", *contenido_a_leer);
+    printf("Contenido del bloque:\n%s\n",(char*) *contenido_a_leer);
     free(ruta_a_leer_bloque_logico);
     free(ruta_file_a_leer);
     free(ruta_tag_a_leer);

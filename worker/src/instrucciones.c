@@ -166,11 +166,15 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         //TODO, ver el tema de paginas y memoria interna
         log_info(logger, "## Query %d: - Instrucción realizada: WRITE", query->id_query);
 
-        free(parametro1);
-        free(archivo_a_escribir);
-        free(tag_a_escribir);
-        free(direccion_base);
-        free(valor_a_escribir);
+        query->pc_query += 1;
+
+        //free(parametro1);
+        //free(archivo_a_escribir);
+        //free(tag_a_escribir);
+        //free(direccion_base);
+        //free(valor_a_escribir);
+
+
 
         break;
     }
@@ -197,16 +201,16 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         int len_tag_destino = strlen(tag_destino) + 1;        
 
         t_paquete* paquete_con_file_a_enviar = crear_paquete(TAG_FILE);
-//archivo origen
+        //archivo origen
         agregar_a_paquete(paquete_con_file_a_enviar, &len_archivo_origen, sizeof(int));
         agregar_a_paquete(paquete_con_file_a_enviar, archivo_origen, len_archivo_origen);
-//tag origen
+        //tag origen
         agregar_a_paquete(paquete_con_file_a_enviar, &len_tag_origen, sizeof(int)); 
         agregar_a_paquete(paquete_con_file_a_enviar, tag_origen, len_tag_origen);  
-//archivo destino
+        //archivo destino
         agregar_a_paquete(paquete_con_file_a_enviar, &len_archivo_destino, sizeof(int));
         agregar_a_paquete(paquete_con_file_a_enviar, archivo_destino, len_archivo_destino);
-//tag destino
+        //tag destino
         agregar_a_paquete(paquete_con_file_a_enviar, &len_tag_destino, sizeof(int)); 
         agregar_a_paquete(paquete_con_file_a_enviar, tag_destino, len_tag_destino); 
 
@@ -528,6 +532,9 @@ bool enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_q
     int len_tag = string_length(tag);
 
     agregar_a_paquete(paquete_con_read_a_enviar,&len_tag,sizeof(int));
+
+    log_info(logger,"El nombre del tag que se envia para READ es %s",tag);
+
     agregar_a_paquete(paquete_con_read_a_enviar,tag,len_tag);
 
     //Agregar nro pagina- bloque logico a buscar en STORAGE en paquete 
