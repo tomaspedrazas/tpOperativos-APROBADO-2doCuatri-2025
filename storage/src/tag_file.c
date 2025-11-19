@@ -69,13 +69,13 @@ int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombr
     log_info(logger,"##<%d> - Tag creado <%s>:<%s>",query_id,nombre_file_origen,nombre_tag_origen);
 
 
-    free(ruta_tag_origen);
+    /*free(ruta_tag_origen);
     free(ruta_file_origen);
     free(ruta_metadata_config_origen);
     free(ruta_logical_blocks_origen);
     free(ruta_tag_destino);
     free(ruta_metadata_config_origen);
-    free(ruta_logical_blocks_origen);
+    free(ruta_logical_blocks_origen); */
 
 
     return 4;

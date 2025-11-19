@@ -161,9 +161,6 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         escrito += escribir_ahora;
         }
 
-
-        
-        //TODO, ver el tema de paginas y memoria interna
         log_info(logger, "## Query %d: - Instrucción realizada: WRITE", query->id_query);
 
         query->pc_query += 1;
@@ -173,8 +170,6 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         //free(tag_a_escribir);
         //free(direccion_base);
         //free(valor_a_escribir);
-
-
 
         break;
     }
@@ -222,7 +217,12 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         eliminar_paquete(paquete_con_file_a_enviar);
 
-        log_info(logger, "## Query %d: - Instrucción realizada: TAG", query->id_query);
+        if(respuesta_storage(conexion_storage, query) == 1){
+            log_info(logger, "## Query %d: - Instrucción realizada: TAG", query->id_query);
+            query->pc_query += 1;
+        }
+
+
 
         break;
     }
@@ -258,8 +258,89 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         break;
     }
     case FLUSH:{
-        //TODO, ver bien el tema de la nota del enunciado
+        
+        char* parametro1 = string_duplicate(instruccion->valor1);
+
+        char** file_tag = string_split(parametro1,":");
+
+        char* nombre_tag = string_array_pop(file_tag);
+
+        char* nombre_file = string_array_pop(file_tag);
+
+        log_info(logger, "## FLUSH solicitado para FILE:TAG %s:%s", nombre_file, nombre_tag);
+
+    // 1) Buscar la estructura del File:Tag dentro de la query
+    t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
+    t_file_tag_gestion* ft = obtener_o_crear_file_tag(tabla_q, nombre_file, nombre_tag);
+
+    // 2) Iterar todas las páginas lógicas del File:Tag
+    for (int i = 0; i < list_size(ft->paginas); i++) {
+
+        t_pagina* pag = list_get(ft->paginas, i);
+
+        // Si no está cargada en memoria, no hay nada para flushear
+        if (!pag->bit_presencia || pag->frame_asignado < 0)
+            continue;
+
+        t_frame* frame = &tabla_frames[pag->frame_asignado];
+
+        // Si no está modificada, no debemos enviarla
+        if (!frame->bit_modificado)
+            continue;
+
+        log_info(logger,
+            "FLUSH: Página lógica %d modificada → enviando a Storage",
+            pag->numero_pagina);
+
+        // 3) Obtener datos crudos de la memoria interna
+        void* direccion_fisica = frame_address(pag->frame_asignado);
+
+        // 4) Crear paquete de solicitud de escritura al Storage
+        t_paquete* paquete = crear_paquete(WRITE_FILE);
+
+        int len_file = strlen(nombre_file) + 1;
+        int len_tag = strlen(nombre_tag) + 1;
+
+        agregar_a_paquete(paquete, &len_file, sizeof(int));
+        agregar_a_paquete(paquete, nombre_file, len_file);
+
+        agregar_a_paquete(paquete, &len_tag, sizeof(int));
+        agregar_a_paquete(paquete, nombre_tag, len_tag);
+
+        agregar_a_paquete(paquete, &(pag->numero_pagina), sizeof(int));
+
+        log_info(logger,"El numero de pagina agregado al paquete de WRITE para mandar a STORAGE es %d y el tamanio del dato en el paquete es %zu",pag->numero_pagina,sizeof(int));
+
+        agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
+
+        // Contenido del bloque lógico completo
+        agregar_a_paquete(paquete, direccion_fisica, tam_pagina);
+
+        agregar_a_paquete(paquete,&query->id_query,sizeof(int));
+
+        enviar_paquete(paquete, conexion_storage);
+        eliminar_paquete(paquete);
+
+        if(respuesta_storage(conexion_storage, query) == 1){
+            log_info(logger,"FLUSH OK: Storage confirmó escritura de página %d",pag->numero_pagina);
+        }
+
+         // 6) Una vez persistida, marco la página como no modificada
+        frame->bit_modificado = false;
+
+    }
+        query->pc_query += 1;
+
+
         log_info(logger, "## Query %d: - Instrucción realizada: FLUSH", query->id_query);
+        string_array_destroy(file_tag);
+
+        free(parametro1);
+
+       
+
+
+
         break;
     }
     case DELETE:{
@@ -643,6 +724,8 @@ bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storag
 
     
     }
+
+ }
     
     /*
 
@@ -657,5 +740,5 @@ bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storag
 
     */
 
-}
+
 

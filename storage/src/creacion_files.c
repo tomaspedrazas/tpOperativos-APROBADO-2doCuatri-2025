@@ -475,6 +475,11 @@ int obtener_numero_bloque_fisico(const char* ruta_bloque_logico, const char* rut
     return numero_bloque_fisico;
 }
 
+bool existe_archivo(char* ruta) {
+    struct stat st;
+    return (stat(ruta, &st) == 0 && S_ISREG(st.st_mode));
+}
+
 
 
 

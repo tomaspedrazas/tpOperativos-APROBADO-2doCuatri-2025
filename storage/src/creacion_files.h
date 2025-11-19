@@ -55,4 +55,7 @@ int obtener_numero_bloque_logico(const char* ruta_bloque_logico);
 
 int obtener_numero_bloque_fisico(const char* ruta_bloque_logico, const char* ruta_bloques_fisicos);
 
+
+bool existe_archivo(char* ruta);
+
 #endif

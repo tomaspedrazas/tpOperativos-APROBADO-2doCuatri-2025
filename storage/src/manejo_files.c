@@ -630,7 +630,7 @@ void* leer_bloque_logico(char* ruta_bloque_logico, size_t tam_pagina) {
 }
 
 
-int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,char* ruta_bitmap,int cantidad_bloques,int query_id,char* contenido_a_escribir,int tamanio_bloque){
+int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque){
 
     char* ruta_file_a_escribir = string_duplicate(ruta_storage);
     string_append(&ruta_file_a_escribir,"/files");
@@ -696,7 +696,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
         string_append(&ruta_a_leer_bloque_logico,bloque_logico_nombre);
 
 
-        if(!existe_directorio(ruta_a_leer_bloque_logico)){
+        if(!existe_archivo(ruta_a_leer_bloque_logico)){
 
         log_error(logger,"No existe el bloque logico del tag enviado,el archivo que no existe es: %s",ruta_a_leer_bloque_logico);
         return 4;
@@ -709,14 +709,21 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
         string_append(&ruta__bloque_fisico_cero,"/physical_blocks");
         string_append(&ruta__bloque_fisico_cero,"/block0000.dat");
 
+        char* ruta_bitmap = string_duplicate(ruta_storage);
+        string_append(&ruta_bitmap,"/");
+        string_append(&ruta_bitmap,"bitmap.bin");
+
+
         
         //Evaluo si el bloque logico se vincula a otro bloque fisico diferente a 0
 
         if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == true){
 
-            // Se debe buscar nuevo bloque en bitmap para escribir 
+            
 
-            printf("Desarrollar if, buscar bloque fisico nuevo para escribir y marcar en bitmap el bloque ocupado");
+            printf("Se busca bloque fisico nuevo para escribir y marcar en bitmap el bloque ocupado");
+
+            log_info(logger,"La ruta del bitmap a recorrer para el WRITE es %s",ruta_bitmap);
 
             int bloque_fisico = obtener_primer_bloque_libre(ruta_bitmap,cantidad_bloques);
 
@@ -734,6 +741,8 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
             }
 
             if(bloque_fisico >= 0){
+
+            log_info(logger,"El bloque fisico a escribir es: %d",bloque_fisico);
 
             marcar_bloque_ocupado(ruta_bitmap,bloque_fisico,cantidad_bloques); // Se marca el bloque fisico ocupado en el bitmap
 
@@ -766,6 +775,8 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
 
           }
+
+          return 10;
 
         }
 
@@ -833,17 +844,17 @@ char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque)
 }
 
 
-void escribir_en_archivo(char* ruta,char* contenido) {
+void escribir_en_archivo(char* ruta,void* contenido) {
     // Abrimos el archivo en modo "w" (escritura, sobreescribe si existe)
     FILE* archivo = fopen(ruta, "w");
     if (archivo == NULL) {
-        perror("Error al abrir el archivo para escritura");
+        log_error(logger,"Error al abrir el archivo para escritura");
         return;
     }
 
     // Escribimos el contenido completo
     if (fputs(contenido, archivo) == EOF) {
-        perror("Error al escribir en el archivo");
+        log_error(logger,"Error al escribir en el archivo");
         fclose(archivo);
         return;
     }

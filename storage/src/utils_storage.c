@@ -185,6 +185,7 @@ void* manejar_worker(void *arg) {
                         break;
                 }
 
+                free(archivo_a_crear);
             break;
 
          case TRUNCATE_FILE:
@@ -338,12 +339,12 @@ void* manejar_worker(void *arg) {
 
                 int numero_bloque_logico_a_escribir;
 
-                char* contenido_a_escribir;
+                void* contenido_a_escribir;
 
                 recibir_operacion_write(&nombre_file_a_escribir,&nombre_tag_a_escribir,&numero_bloque_logico_a_escribir,&query_id,socket_worker,&contenido_a_escribir);
 
                 pthread_mutex_lock(&mutex_filesystem);
-                int operacion_write = escribir_bloque_logico_archivo(nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje,ruta_archivo_bitmap,cantidad_bloques,query_id,contenido_a_escribir,block_size);
+                int operacion_write = escribir_bloque_logico_archivo(nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje,cantidad_bloques,query_id,contenido_a_escribir,block_size);
                 pthread_mutex_unlock(&mutex_filesystem);
 
                 switch(operacion_write)
@@ -401,6 +402,14 @@ void* manejar_worker(void *arg) {
                     case 8:
 
                         resultado_operacion_write = TAMANIO_BLOQUE_INSUFICIENTE;
+
+                        send(socket_worker,&resultado_operacion_write,sizeof(op_code),0);
+
+                        break;
+
+                    case 10:
+
+                        resultado_operacion_write = OK_OPERACION;
 
                         send(socket_worker,&resultado_operacion_write,sizeof(op_code),0);
 
@@ -1003,7 +1012,7 @@ void recibir_operacion_read(char** nombre_file_a_leer,char** nombre_tag_a_leer,i
 }
 
 
-void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_escribir,int* numero_bloque_logico,int* query_id,int socket_worker,char** contenido_a_escribir){
+void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_escribir,int* numero_bloque_logico,int* query_id,int socket_worker,void** contenido_a_escribir){
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     
@@ -1060,7 +1069,9 @@ void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_e
 
     char* nombre_archivo = malloc(nombre_archivo_len + 1);;
     memcpy(nombre_archivo, stream + offset,nombre_archivo_len);
-    offset += sizeof(nombre_archivo_len);
+    offset += nombre_archivo_len;
+
+    log_info(logger,"Se recibio el nombre de archivo %s de longitud %d",nombre_archivo,nombre_archivo_len);
 
     int nombre_tag_len;
     memcpy(&nombre_tag_len, stream + offset,sizeof(int));
@@ -1068,22 +1079,31 @@ void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_e
 
     char* nombre_tag = malloc(nombre_tag_len + 1);
     memcpy(nombre_tag, stream + offset,nombre_tag_len);
-    offset += sizeof(nombre_tag_len);
+    offset += nombre_tag_len;
+
+    log_info(logger,"Se recibio el nombre del tag %s de longitud %d y el offset es %d",nombre_tag,nombre_tag_len,offset);
 
 
-    memcpy(&numero_bloque_logico,stream + offset,sizeof(int));
+
+    memcpy(numero_bloque_logico,stream + offset,sizeof(int));
     offset += sizeof(int);
+
+    log_info(logger,"Se recibio el numero del bloque logico %d a leer del FILE:TAG",*numero_bloque_logico);
 
     int contenido_len;
     memcpy(&contenido_len,stream + offset,sizeof(int));
     offset += sizeof(int);
 
-    char* contenido = malloc(contenido_len + 1);
-    memcpy(contenido,stream + offset,sizeof(contenido_len));
-    offset += sizeof(contenido_len);
+    void* contenido = malloc(contenido_len + 1);
+    memcpy(contenido,stream + offset,contenido_len);
+    offset += contenido_len;
 
-    memcpy(&query_id,stream + offset,sizeof(int));
+    log_info(logger,"Se recibio el contenido  %s a escribir en el FILE:TAG",(char*) contenido);
+
+    memcpy(query_id,stream + offset,sizeof(int));
     offset += sizeof(int);
+
+    log_info(logger,"Se recibio el Query id %d desde WORKER para el WRITE_FILE",*query_id);
 
     *nombre_file_a_escribir = string_duplicate(nombre_archivo);
     *nombre_tag_a_escribir = string_duplicate(nombre_tag);
