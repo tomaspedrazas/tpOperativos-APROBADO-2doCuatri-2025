@@ -30,7 +30,7 @@ void generar_bloques_logicos(int cantidad_bloques_a_generar,char* ruta_tag,int c
 void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int cantidad_bloques_logicos_tag,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos,int query_id);
 int cmp_bloque_logico(const void* a,const void* b);
 
-void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio);
+void actualizar_tamanio_metadata(char* ruta_metadata,int nuevo_tamanio);
 
 
 int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,void** contenido_a_leer,int retardo_acceso_bloque_entero,int query_id,char* ruta_archivo_files,int block_size);
@@ -40,8 +40,8 @@ void* leer_bloque_logico(char* ruta_bloque_logico, size_t tamanio_out);
 int escribir_bloque_logico_archivo(char* ruta_file_a_escribir,char* ruta_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque);
 bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const char* ruta_bloque_fisico_cero);
 char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque);
-void escribir_en_archivo(char* ruta,void* contenido);
-void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque);
+bool escribir_en_archivo(const char* ruta, const void* contenido);
+void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque);
 
 bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico);
 

@@ -270,13 +270,16 @@ void llenar_bloque_inicial_con_ceros(const char* ruta_bloque, int tamanio_bloque
 }
 
 
-void crear_hard_link(const char* ruta_origen, const char* ruta_destino) {
-    if (link(ruta_origen, ruta_destino) == -1) {
-        fprintf(stderr, "Error creando hard link de '%s' a '%s': %s\n",
-                ruta_origen, ruta_destino, strerror(errno));
-    } else {
-        printf("Hard link creado: %s -> %s\n", ruta_destino, ruta_origen);
+bool crear_hard_link(char* ruta_fisica,char* ruta_logica) {
+    // ruta_fisica: /.../physical_blocks/block0001.dat  (debe EXISTIR)
+    // ruta_logica : /.../files/FILE/TAG/logical_blocks/000000.dat  (debe NO EXISTIR)
+    if (link(ruta_fisica, ruta_logica) == -1) {
+        log_error(logger, "Error creando hard link de '%s' a '%s': %s",
+                  ruta_fisica, ruta_logica, strerror(errno));
+        return false;
     }
+    log_info(logger, "Hard link creado: %s -> %s", ruta_fisica, ruta_logica);
+    return true;
 }
 
 int crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retardo_operacion_entero,int id_query) {
@@ -396,9 +399,15 @@ if (!directorio || !tag) return;
 
 bool eliminar_hard_link(char* ruta_bloque_logico) {
     if (unlink(ruta_bloque_logico) == -1) {
-        log_error(logger,"Error al eliminar el hard link del bloque lógico");
+        if (errno == ENOENT) {
+            log_warning(logger, "Intentaron eliminar hard link inexistente: %s", ruta_bloque_logico);
+            return true; // considerar OK si no existía
+        }
+        log_error(logger, "Error al eliminar el hard link del bloque lógico %s: %s",
+                  ruta_bloque_logico, strerror(errno));
         return false;
     }
+    log_info(logger, "Hard link eliminado: %s", ruta_bloque_logico);
     return true;
 }
 

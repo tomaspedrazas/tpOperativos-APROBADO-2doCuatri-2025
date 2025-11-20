@@ -74,7 +74,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         log_info(logger,"La ruta del metadata.config a leer del TAG es %s",ruta_metadata_config);
 
-        actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
+        actualizar_tamanio_metadata(ruta_metadata_config,tamanio_a_truncar);
         pthread_mutex_unlock(&mutex_filesystem);
 
         log_info(logger,"##<%d> - File Truncado <%s:<%s> - Tamaño: <%d>",query_id,nombre_file_a_buscar,nombre_tag_a_buscar,tamanio_a_truncar);
@@ -90,7 +90,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         pthread_mutex_lock(&mutex_filesystem);
         eliminar_bloques_logicos(cant_bloques_logicos_a_eliminar,ruta_tag_a_buscar,tag_a_leer->cantidad_bloques_logicos,ruta_bloques_fisicos,ruta_bitmap,cantidad_bloques_fisicos,query_id);
-        actualizar_tamanio_metadata(ruta_metadata_config,(size_t) tamanio_a_truncar);
+        actualizar_tamanio_metadata(ruta_metadata_config,tamanio_a_truncar);
         pthread_mutex_unlock(&mutex_filesystem);
 
         log_info(logger,"Se achico el tamanio del tag y se eliminaron %d bloques logicos dentro del mismo y el tamanio final es %d",cant_bloques_logicos_a_eliminar,tamanio_a_truncar);
@@ -464,7 +464,25 @@ void eliminar_bloques_logicos(int cantidad_bloques_a_borrar,char* ruta_tag,int c
 
     
 
-void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio) {
+void actualizar_tamanio_metadata(char* ruta_metadata,int nuevo_tamanio) {
+
+    t_config* config_metadata = config_create(ruta_metadata);
+
+    if(config_metadata ==NULL){
+        log_error(logger,"No se pudo crear el config desde el archivo en la ruta %s",config_metadata->path);
+        return exit(EXIT_FAILURE);
+     } 
+
+     config_set_value(config_metadata,"TAMANIO",string_itoa(nuevo_tamanio));
+
+     config_save(config_metadata);
+
+     config_destroy(config_metadata);
+
+     
+    
+
+    /*
     FILE* archivo = fopen(ruta_metadata, "r");
     if (archivo == NULL) {
         perror("No se pudo abrir el archivo metadata.config para lectura");
@@ -515,6 +533,8 @@ void actualizar_tamanio_metadata(const char* ruta_metadata, size_t nuevo_tamanio
 
     free(lineas);
     fclose(archivo);
+
+    */
 }
 
 
@@ -755,21 +775,31 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             ruta_bloque_fisico_a_escribir = obtener_ruta_bloque_fisico(directorio_bloques_fisicos,bloque_fisico);
 
-            escribir_en_archivo(ruta_bloque_fisico_a_escribir,contenido_a_escribir);
-
-                if(eliminar_hard_link(ruta_a_leer_bloque_logico) == true){
-
-                    log_info(logger,"##<%d> - <%s>:<%s> Se eliminó el hard link del bloque lógico <%d> al bloque físico 0",query_id,nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir);
-                    
-                    crear_hard_link(ruta_a_leer_bloque_logico,ruta_bloque_fisico_a_escribir);
-
-                    log_info(logger,"##<%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",query_id,nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,bloque_fisico);
-
-                    agregar_bloque_a_metadata(ruta_metadata_config,bloque_fisico);
-
+            // escribir archivo físico ya lo hiciste antes y debe devolver éxito
+            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir)) {
+                log_error(logger, "No se pudo escribir archivo físico %s", ruta_bloque_fisico_a_escribir);
+                // manejar error (liberar bitmap, etc.)
+                return 11;
                 }
 
-            
+            // ahora actualizamos el link lógico:
+            if (!eliminar_hard_link(ruta_a_leer_bloque_logico)) {
+                log_error(logger, "No se pudo eliminar el hard link lógico previo %s", ruta_a_leer_bloque_logico);
+                // decidir rollback o continuar según tu política
+                // por ejemplo, marcar el bloque físico como libre y devolver error
+                }
+
+            if (!crear_hard_link(ruta_bloque_fisico_a_escribir, ruta_a_leer_bloque_logico)) {
+                log_error(logger, "Fallo al crear hard link físico->lógico. Intentando cleanup.");
+                // revertir: marcar bloque físico libre en bitmap, unlink ruta_bloque_fisico_a_escribir si hace falta, etc.
+                return 12;
+            }
+
+            // sólo si link ok, actualizamos metadata
+            agregar_bloque_a_metadata_config(ruta_metadata_config, bloque_fisico);
+            log_info(logger, "Se agregó hard link: %s -> %s y actualizado metadata", ruta_bloque_fisico_a_escribir, ruta_a_leer_bloque_logico);
+
+            log_info(logger,"##<%d> - Bloque Lógico Escrito <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir);
 
             free(ruta_bloque_fisico_a_escribir);
 
@@ -844,86 +874,114 @@ char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque)
 }
 
 
-void escribir_en_archivo(char* ruta,void* contenido) {
-    // Abrimos el archivo en modo "w" (escritura, sobreescribe si existe)
+bool escribir_en_archivo(const char* ruta, const void* contenido) {
+
     FILE* archivo = fopen(ruta, "w");
     if (archivo == NULL) {
-        log_error(logger,"Error al abrir el archivo para escritura");
-        return;
+        log_error(logger, "Error al abrir el archivo '%s' para escritura: %s",
+                  ruta, strerror(errno));
+        return false;
     }
 
-    // Escribimos el contenido completo
-    if (fputs(contenido, archivo) == EOF) {
-        log_error(logger,"Error al escribir en el archivo");
+    // escribir sin asumir que es texto — usar fwrite en vez de fputs
+    size_t longitud = strlen((const char*)contenido);
+
+    size_t escrito = fwrite(contenido, 1, longitud, archivo);
+
+    if (escrito < longitud) {
+        log_error(logger,
+                 "Error al escribir en archivo '%s': escrito %zu de %zu bytes (%s)",
+                 ruta, escrito, longitud, strerror(errno));
         fclose(archivo);
-        return;
+        return false;
     }
 
-    // Cerramos el archivo correctamente
+    // Flush por seguridad
+    if (fflush(archivo) != 0) {
+        log_error(logger,
+                  "Error al hacer flush en archivo '%s': %s",
+                  ruta, strerror(errno));
+        fclose(archivo);
+        return false;
+    }
+
     fclose(archivo);
+    return true;
 }
 
+void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque){
 
-void agregar_bloque_a_metadata(char* ruta_metadata, int nuevo_bloque) {
-    FILE* archivo = fopen(ruta_metadata, "r");
-    if (archivo == NULL) {
-        perror("No se pudo abrir metadata.config para lectura");
-        return;
+    t_config* config_metadata = config_create(ruta_metadata);
+
+    if(config_metadata == NULL){
+        log_error(logger,"Error con el config metadata.config al abrirlo en el path %s\n",ruta_metadata);
+        return exit(EXIT_FAILURE);
     }
 
-    // Leer todas las líneas
-    char** lineas = NULL;
-    int cantidad_lineas = 0;
-    char buffer[256];
+    log_info(logger,"Se genero el config desde el archivo %s",config_metadata->path);
 
-    while (fgets(buffer, sizeof(buffer), archivo)) {
-        buffer[strcspn(buffer, "\n")] = 0; // eliminar salto de línea
-        lineas = realloc(lineas, sizeof(char*) * (cantidad_lineas + 1));
-        lineas[cantidad_lineas] = strdup(buffer);
-        cantidad_lineas++;
+    char** bloques_fisicos_asociados = config_get_array_value(config_metadata,"BLOCKS");
+
+    log_info(logger,"Se pueden leer los bloques fisicos desde la clave BLOCKS");
+
+    if(string_array_is_empty(bloques_fisicos_asociados) == true){
+
+        log_info(logger,"Ingresa al if del array de Strings vacio");
+
+        char* bloques_fisicos_en_metadata = string_new();
+        string_append(&bloques_fisicos_en_metadata, "[");
+        string_append(&bloques_fisicos_en_metadata, string_itoa(nuevo_bloque));
+        string_append(&bloques_fisicos_en_metadata, "]");
+
+        log_info(logger,"El valor a incluir en BLOCKS es: %s",bloques_fisicos_en_metadata);
+
+        config_set_value(config_metadata,"BLOCKS",bloques_fisicos_en_metadata);
+
+        config_save(config_metadata);
+
+        free(bloques_fisicos_en_metadata);
+
     }
-    fclose(archivo);
 
-    // Buscar la línea BLOCKS=
-    for (int i = 0; i < cantidad_lineas; i++) {
-        if (strncmp(lineas[i], "BLOCKS=", 7) == 0) {
-            char nueva_linea[512];
-            char* pos_cierre = strrchr(lineas[i], ']');
+    if(string_array_is_empty(bloques_fisicos_asociados) == false){
 
-            if (pos_cierre != NULL) {
-                *pos_cierre = '\0'; // corta antes del ]
-                // Verificamos si ya hay elementos dentro
-                if (lineas[i][strlen("BLOCKS=[")] != ']') {
-                    snprintf(nueva_linea, sizeof(nueva_linea), "%s,%d]", lineas[i], nuevo_bloque);
-                } else {
-                    snprintf(nueva_linea, sizeof(nueva_linea), "%s%d]", lineas[i], nuevo_bloque);
-                }
-                free(lineas[i]);
-                lineas[i] = strdup(nueva_linea);
-            }
-            break;
+         log_info(logger,"Ingresa al if del array de Strings con datos previos");
+
+         char* valor_blocks_a_escribir = string_new();
+
+         string_append(&valor_blocks_a_escribir,"[");
+
+
+        while(string_array_is_empty(bloques_fisicos_asociados) == false){
+
+
+        char* bloques_fisico_a_incluir = string_array_pop(bloques_fisicos_asociados);
+
+        string_append(&valor_blocks_a_escribir,",");
+        string_append(&valor_blocks_a_escribir,bloques_fisico_a_incluir);
+
+        free(bloques_fisico_a_incluir);
+
         }
+
+        string_append(&valor_blocks_a_escribir,",");
+        string_append(&valor_blocks_a_escribir,string_itoa(nuevo_bloque));   
+
+        string_append(&valor_blocks_a_escribir,"]");
+
+        log_info(logger,"El valor a incluir en BLOCKS es: %s",valor_blocks_a_escribir);
+
+        config_set_value(config_metadata,"BLOCKS",valor_blocks_a_escribir);
+
+        config_save(config_metadata);
+        
+
     }
+    config_destroy(config_metadata);
 
-    // Reescribir todo el archivo
-    archivo = fopen(ruta_metadata, "w");
-    if (archivo == NULL) {
-        perror("No se pudo abrir metadata.config para escritura");
-        for (int i = 0; i < cantidad_lineas; i++) free(lineas[i]);
-        free(lineas);
-        return;
-    }
 
-    for (int i = 0; i < cantidad_lineas; i++) {
-        fprintf(archivo, "%s\n", lineas[i]);
-        free(lineas[i]);
-    }
-
-    free(lineas);
-    fclose(archivo);
-
-    printf("Bloque físico %d agregado correctamente en %s\n", nuevo_bloque, ruta_metadata);
 }
+
 
 
 

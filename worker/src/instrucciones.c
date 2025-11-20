@@ -126,6 +126,8 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         int offset_inicial = base % tam_pagina; //offset de la direccion enviada
         int pagina_final = (base + bytes_a_escribir - 1) / tam_pagina;
 
+        log_info(logger,"La pagina inicial es %d,la pagina final a buscar es %d y el offset es %d",pagina_inicial,pagina_final,offset_inicial);
+
         int escrito = 0;
 
         for(int num_pag = pagina_inicial; num_pag <= pagina_final; num_pag++) {
