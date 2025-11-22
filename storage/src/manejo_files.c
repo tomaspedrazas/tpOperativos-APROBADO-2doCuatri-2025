@@ -51,11 +51,13 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
     tag_a_leer = leer_metadata_tag(ruta_tag_a_buscar,ruta_storage);
 
+
     if(tag_a_leer->estado == COMMITED){
 
         log_error(logger,"No se puede truncar un File:Tag en estado COMMITED");
         return 5;
-     }   
+     }
+ 
 
 
      log_info(logger,"El tamanio en el metadata.config del TAG es %d y el tamanio a truncar es %d",(int) tag_a_leer->tamanio,tamanio_a_truncar);
@@ -692,9 +694,9 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
     char* ruta_metadata_config = string_duplicate(ruta_tag_a_escribir);
     string_append(&ruta_metadata_config,"/metadata.config");
 
-    t_tag* tag_a_leer = malloc(sizeof(t_tag));
+    t_tag_metadata* tag_a_leer = malloc(sizeof(t_tag));
 
-    tag_a_leer = leer_metadata_tag(ruta_tag_a_escribir,ruta_storage);
+    tag_a_leer = leer_metadata_tag_v2(ruta_metadata_config);
 
     if(tag_a_leer->estado == COMMITED){
 
@@ -733,7 +735,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
         string_append(&ruta_bitmap,"/");
         string_append(&ruta_bitmap,"bitmap.bin");
 
-
+        char* ruta_bloque_fisico_a_escribir = string_new();
         
         //Evaluo si el bloque logico se vincula a otro bloque fisico diferente a 0
 
@@ -768,7 +770,6 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             log_info(logger,"##<%d> - Bloque Físico Reservado - Número de Bloque: <%d>",query_id,bloque_fisico);
             
-            char* ruta_bloque_fisico_a_escribir = string_new();
 
             char* directorio_bloques_fisicos = string_duplicate(ruta_storage);
             string_append(&directorio_bloques_fisicos,"/physical_blocks");
@@ -810,14 +811,31 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
         }
 
-        if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == false)
+        if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == false){
 
             // Se debe escribir el bloque fisico en el mismo archivo de bloque fisico que apunta el bloque logico
 
-            printf("Desarrollar if, escribir en el mismo bloque fisico si hay espacio y marcar en bitmap el bloque ocupado");
+            char* ruta_directorio_bloque_fisicos = string_duplicate(ruta_storage);
+            string_append(&ruta_directorio_bloque_fisicos,"/physical_blocks");
+
+            log_info(logger,"Se escribe sobre el mismo bloque fisico que apunta el bloque logico");
+
+            ruta_bloque_fisico_a_escribir = obtener_bloque_fisico_desde_bloque_logico(ruta_a_leer_bloque_logico,ruta_directorio_bloque_fisicos);
+
+            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir)) {
+                log_error(logger, "No se pudo escribir archivo físico %s", ruta_bloque_fisico_a_escribir);
+                // manejar error (liberar bitmap, etc.)
+                return 11;
+                }
+
+            log_info(logger,"##<%d> - Bloque Lógico Escrito <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir);
+
+            return 10;
 
         } 
 
+    
+    }
 
 
     free(ruta_tag_a_escribir);
@@ -957,14 +975,14 @@ void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque){
 
         char* bloques_fisico_a_incluir = string_array_pop(bloques_fisicos_asociados);
 
-        string_append(&valor_blocks_a_escribir,",");
+        
         string_append(&valor_blocks_a_escribir,bloques_fisico_a_incluir);
+        string_append(&valor_blocks_a_escribir,",");
 
         free(bloques_fisico_a_incluir);
 
         }
 
-        string_append(&valor_blocks_a_escribir,",");
         string_append(&valor_blocks_a_escribir,string_itoa(nuevo_bloque));   
 
         string_append(&valor_blocks_a_escribir,"]");
@@ -980,6 +998,41 @@ void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque){
     config_destroy(config_metadata);
 
 
+}
+
+char* obtener_bloque_fisico_desde_bloque_logico(char* path_logical_block, char* dir_physical_blocks)
+{
+    struct stat st_logical;
+    if (stat(path_logical_block, &st_logical) == -1) {
+        perror("stat logical");
+        return NULL;
+    }
+
+    DIR* dir = opendir(dir_physical_blocks);
+    if (!dir) return NULL;
+
+    struct dirent* entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_type != DT_REG) continue;  // solo archivos normales
+
+        char path_fisico[512];
+        snprintf(path_fisico, sizeof(path_fisico),
+                 "%s/%s", dir_physical_blocks, entry->d_name);
+
+        struct stat st_phys;
+        if (stat(path_fisico, &st_phys) == -1) continue;
+
+        // Mismo inode → es el archivo físico al que apunta
+        if (st_phys.st_ino == st_logical.st_ino &&
+            st_phys.st_dev == st_logical.st_dev)
+        {
+            closedir(dir);
+            return strdup(path_fisico);
+        }
+    }
+
+    closedir(dir);
+    return NULL;
 }
 
 
@@ -1009,6 +1062,40 @@ bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico)
     }
 
     return false;
+}
+
+t_tag_metadata* leer_metadata_tag_v2(char* ruta_metadata){
+
+    t_tag_metadata* file_tag = malloc(sizeof(t_tag_metadata));
+
+    t_config* config_a_leer = config_create(ruta_metadata);
+
+    if(config_a_leer == NULL){
+
+        log_error(logger,"No se pudo leer el metadata del FILE:TAG en el path %s",ruta_metadata);
+        exit(EXIT_FAILURE);
+
+     }   
+
+    else{
+
+        file_tag->tamanio = config_get_int_value(config_a_leer,"TAMANIO");
+        file_tag->bloques_fisicos_asociados = config_get_array_value(config_a_leer,"BLOCKS");
+        
+        const char* estado = config_get_string_value(config_a_leer,"ESTADO");
+
+        file_tag->estado = string_to_estado_tag(estado);
+
+
+        config_destroy(config_a_leer);
+
+    }
+
+    return file_tag;
+       
+    
+
+
 }
 
 

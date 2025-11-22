@@ -81,6 +81,14 @@ typedef struct {
     t_list* files_en_uso;  // lista de t_file_tag_gestion*
 } t_gestion_query; 
 
+typedef struct{
+
+    int tamanio;
+    t_estado_tag estado;
+    char** bloques_fisicos_asociados;
+
+}t_tag_metadata;
+
 extern t_list* workers_head;
 extern pthread_mutex_t mutex_workers;
 
