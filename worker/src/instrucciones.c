@@ -176,8 +176,68 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         break;
     }
     case READ:{
-        //TODO, ver el tema de paginas y memoria interna
-        log_info(logger, "## Query %d: - Instrucción realizada: READ", query->id_query);
+        
+        char *parametro1 = strdup(instruccion->valor1);
+        char *archivo_a_escribir = strtok(parametro1, ":");
+        char *tag_a_escribir = strtok(NULL, ":");
+
+        char *direccion_base = string_duplicate(instruccion->valor2);
+        char *cantidad = string_duplicate(instruccion->valor3);
+
+        log_info(logger,"Se recibio la instruccion READ relacionada al FILE:TAG %s:%s,leyendo desde la direccion base %s la cantidad de bytes %s",archivo_a_escribir,tag_a_escribir,direccion_base,cantidad);
+
+        t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
+        t_file_tag_gestion* ft = obtener_o_crear_file_tag(tabla_q, archivo_a_escribir, tag_a_escribir);
+
+        int base = atoi(direccion_base);
+        int bytes_a_leer = atoi(cantidad);
+
+        int pagina_inicial = base / tam_pagina; //pagina sobre la que se arranca a buscar
+        int offset_inicial = base % tam_pagina; //offset de la direccion enviada
+        int pagina_final = (base + bytes_a_leer - 1) / tam_pagina;
+
+        log_info(logger,"La pagina inicial es %d,la pagina final a buscar es %d y el offset es %d",pagina_inicial,pagina_final,offset_inicial);
+
+        int leido = 0;
+
+        char* buffer = malloc(bytes_a_leer + 1); //+1 para el \0 al final
+        buffer[bytes_a_leer] = '\0'; //null termination
+        for(int num_pag = pagina_inicial; num_pag <= pagina_final; num_pag++) {
+
+            // 1) Garantiza que la página exista y esté cargada
+            t_pagina* pag = obtener_o_crear_pagina_global(ft, num_pag,query,conexion_storage);
+
+            int offset = (num_pag == pagina_inicial) ? offset_inicial : 0;
+            int espacio_disp = tam_pagina - offset;
+
+            int leer_ahora = (bytes_a_leer - leido < espacio_disp)
+                               ? (bytes_a_leer - leido)
+                               : espacio_disp;
+
+            // 2) Dirección física real del frame donde leer
+            void* direccion_fisica = frame_address(pag->frame_asignado);
+
+            // 3) Lectura real en memoria interna
+            memcpy(buffer + leido,
+                   (char*)direccion_fisica + offset,
+                   leer_ahora);
+
+            tabla_frames[pag->frame_asignado].bit_uso = true;
+
+            if(strcmp(algoritmo_reemplazo, "LRU") == 0) {
+                tabla_frames[pag->frame_asignado].timestamp_lru = get_timestamp_ms();
+            }
+
+
+            leido += leer_ahora;
+        }
+
+        log_info(logger, "## Query %d: - READ - Datos leídos: %s", query->id_query, buffer);
+        query->pc_query += 1;
+        free(buffer);
+        free(parametro1);
+        free(direccion_base);
+        free(cantidad);
         break;
     }
     case TAG:{
