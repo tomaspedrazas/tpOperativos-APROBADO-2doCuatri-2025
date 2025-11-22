@@ -105,6 +105,8 @@ t_worker* buscar_worker_por_socket(int socket);
 const char* estado_tag_to_string(t_estado_tag estado);
 t_estado_tag string_to_estado_tag(const char* str);
 
+t_tag_metadata* leer_metadata_tag_v2(char* ruta_metadata_tag);
+
 
 
 #endif

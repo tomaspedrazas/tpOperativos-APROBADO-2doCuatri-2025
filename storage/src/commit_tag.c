@@ -1,6 +1,6 @@
 #include "commit_tag.h"
 
-int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_operacion,char* ruta_files) {
+int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_acceso_bloque_entero,char* ruta_files) {
     
     char* ruta_file_a_commitear = string_duplicate(ruta_files);
     string_append(&ruta_file_a_commitear,"/");
@@ -21,49 +21,59 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_o
         return 3;
     }
 
-    pthread_mutex_lock(&mutex_filesystem);
-    usleep(retardo_operacion * 1000);
+
 
     char* ruta_metadata = malloc(strlen(ruta_tag) + strlen("/metadata.config") + 1);
     ruta_metadata = string_duplicate(ruta_tag);
     string_append(&ruta_metadata,"/metadata.config");
 
 
-    t_config* metadata = config_create(ruta_metadata);
-    if (!metadata) {
-        log_error(logger, "##<%d> - Error leyendo metadata de <%s>:<%s>", id_query, nombre_archivo, nombre_tag);
-        return -2;
-    }
+    
+    t_config* metadata_tag = config_create(ruta_metadata);
 
-    pthread_mutex_unlock(&mutex_filesystem);
+    if (metadata_tag == NULL)
+    {
+        log_error(logger,"No se pudo abrir el config de %s:%s",nombre_archivo,nombre_tag);
+
+    }
+    
+
 
     // Recorrer bloques lógicos y recalcular MD5
-    int tamanio = config_get_int_value(metadata, "TAMANIO");
-    int cantidad_bloques = cantidad_bloques_necesarios(tamanio);
 
-    config_destroy(metadata);
+    int tamanio = config_get_int_value(metadata_tag,"TAMANIO");
 
+    int cantidad_bloques_file_tag = cantidad_bloques_necesarios(tamanio);
 
+    char** bloques_fisicos_asociados = config_get_array_value(metadata_tag,"BLOCKS");
 
-    for (int i = 0; i < cantidad_bloques; i++) {
-        int bloque_fisico = obtener_bloque_fisico_por_tag(ruta_tag, i);
-        if (bloque_fisico < 0) continue;
+    if(string_array_is_empty(bloques_fisicos_asociados) == false && string_array_size(bloques_fisicos_asociados) > 1){
+    
 
-        char* md5_nuevo = calcular_md5_bloque(bloque_fisico,ruta_archivo_bloques_fisicos);
+        for (int i = 0; i < cantidad_bloques_file_tag; i++) {
+            int bloque_fisico = obtener_bloque_fisico_por_tag(ruta_tag, i);
+            if (bloque_fisico < 0) continue;
 
-        // Si hay duplicados, deduplicar y liberar bloque
-        int bloque_existente = buscar_bloque_por_md5(md5_nuevo);
-        if (bloque_existente >= 0 && bloque_existente != bloque_fisico) {
-            reemplazar_bloque_fisico(ruta_tag, i, bloque_existente);
-            marcar_bloque_libre(ruta_archivo_bitmap,bloque_fisico,cantidad_bloques);
-            log_info(logger, "##<%d> - Bloque físico %d deduplicado con %d en <%s>:<%s>",
-                     id_query, bloque_fisico, bloque_existente, nombre_archivo, nombre_tag);
+                char* md5_nuevo = calcular_md5_bloque(bloque_fisico,ruta_archivo_bloques_fisicos);
+
+                // Si hay duplicados, deduplicar y liberar bloque
+                int bloque_existente = buscar_bloque_por_md5(md5_nuevo);
+                if (bloque_existente >= 0 && bloque_existente != bloque_fisico) {
+                    reemplazar_bloque_fisico_en_config(metadata_tag, i, bloque_existente);
+                    marcar_bloque_libre(ruta_archivo_bitmap,bloque_fisico,cantidad_bloques);
+                    log_info(logger, "##<%d> - Bloque físico %d deduplicado con %d en <%s>:<%s>",
+                        id_query, bloque_fisico, bloque_existente, nombre_archivo, nombre_tag);
+                }
+
+            free(md5_nuevo);
         }
 
-        free(md5_nuevo);
     }
 
-    pthread_mutex_unlock(&mutex_filesystem);
+    config_set_value(metadata_tag,"ESTADO","COMMITED");
+
+    config_save(metadata_tag);
+
 
     log_info(logger,"##<%d> - Commit de File:Tag <%s>:<%s>",id_query,nombre_archivo,nombre_tag);
 
@@ -176,11 +186,47 @@ int buscar_bloque_por_md5(char* md5_buscado){
 }
 
 
-void reemplazar_bloque_fisico(char* ruta_tag,int iterador,int bloque_existente){
+void reemplazar_bloque_fisico_en_config(t_config* cfg, int index, int bloque_existente) {
 
-    //A DESAROLLAR
+    char** bloques = config_get_array_value(cfg, "BLOCKS");
+    if (!bloques) return;
 
-    return;
+    // Contar cantidad de bloques
+    int count = 0;
+    while (bloques[count] != NULL)
+        count++;
 
+    // Verificar si ya existe ese bloque físico en otro índice
+    for (int j = 0; j < count; j++) {
+        if (j != index && atoi(bloques[j]) == bloque_existente) {
+            log_error(logger, "ERROR: bloque físico %d ya existe en BLOCKS, no puede duplicarse.", bloque_existente);
+            return; // no reemplazar
+        }
+    }
 
+    // Crear string del bloque nuevo
+    char nuevo[16];
+    sprintf(nuevo, "%d", bloque_existente);
+
+    free(bloques[index]);
+    bloques[index] = strdup(nuevo);
+
+    // reconstruir BLOCKS=[...]
+    int size = 2; // brackets
+    for (int i = 0; i < count; i++)
+        size += strlen(bloques[i]) + 2;
+
+    char* buffer = malloc(size + 1);
+    buffer[0] = '\0';
+
+    strcat(buffer, "[");
+    for (int i = 0; i < count; i++) {
+        strcat(buffer, bloques[i]);
+        if (i < count - 1)
+            strcat(buffer, ", ");
+    }
+    strcat(buffer, "]");
+
+    config_set_value(cfg, "BLOCKS", buffer);
+    free(buffer);
 }

@@ -965,33 +965,13 @@ void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque){
 
          log_info(logger,"Ingresa al if del array de Strings con datos previos");
 
-         char* valor_blocks_a_escribir = string_new();
+         string_array_push(&bloques_fisicos_asociados,string_itoa(nuevo_bloque));
 
-         string_append(&valor_blocks_a_escribir,"[");
+         log_info(logger,"El valor a incluir en BLOCKS es: %d",nuevo_bloque);
 
+         config_set_value(config_metadata,"BLOCKS",*bloques_fisicos_asociados);
 
-        while(string_array_is_empty(bloques_fisicos_asociados) == false){
-
-
-        char* bloques_fisico_a_incluir = string_array_pop(bloques_fisicos_asociados);
-
-        
-        string_append(&valor_blocks_a_escribir,bloques_fisico_a_incluir);
-        string_append(&valor_blocks_a_escribir,",");
-
-        free(bloques_fisico_a_incluir);
-
-        }
-
-        string_append(&valor_blocks_a_escribir,string_itoa(nuevo_bloque));   
-
-        string_append(&valor_blocks_a_escribir,"]");
-
-        log_info(logger,"El valor a incluir en BLOCKS es: %s",valor_blocks_a_escribir);
-
-        config_set_value(config_metadata,"BLOCKS",valor_blocks_a_escribir);
-
-        config_save(config_metadata);
+         config_save(config_metadata);
         
 
     }
@@ -1064,39 +1044,6 @@ bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico)
     return false;
 }
 
-t_tag_metadata* leer_metadata_tag_v2(char* ruta_metadata){
-
-    t_tag_metadata* file_tag = malloc(sizeof(t_tag_metadata));
-
-    t_config* config_a_leer = config_create(ruta_metadata);
-
-    if(config_a_leer == NULL){
-
-        log_error(logger,"No se pudo leer el metadata del FILE:TAG en el path %s",ruta_metadata);
-        exit(EXIT_FAILURE);
-
-     }   
-
-    else{
-
-        file_tag->tamanio = config_get_int_value(config_a_leer,"TAMANIO");
-        file_tag->bloques_fisicos_asociados = config_get_array_value(config_a_leer,"BLOCKS");
-        
-        const char* estado = config_get_string_value(config_a_leer,"ESTADO");
-
-        file_tag->estado = string_to_estado_tag(estado);
-
-
-        config_destroy(config_a_leer);
-
-    }
-
-    return file_tag;
-       
-    
-
-
-}
 
 
 

@@ -106,3 +106,36 @@ t_worker* buscar_worker_por_socket(int socket) {
     pthread_mutex_unlock(&mutex_workers);
     return encontrado;
 }
+
+t_tag_metadata* leer_metadata_tag_v2(char* ruta_metadata){
+
+    t_tag_metadata* file_tag = malloc(sizeof(t_tag_metadata));
+
+    t_config* config_a_leer = config_create(ruta_metadata);
+
+    if(config_a_leer == NULL){
+
+        printf("No se pudo leer config en ruta %s",ruta_metadata);
+        exit(EXIT_FAILURE);
+
+     }   
+
+    else{
+
+        file_tag->tamanio = config_get_int_value(config_a_leer,"TAMANIO");
+        file_tag->bloques_fisicos_asociados = config_get_array_value(config_a_leer,"BLOCKS");
+        
+        const char* estado = config_get_string_value(config_a_leer,"ESTADO");
+
+        file_tag->estado = string_to_estado_tag(estado);
+
+
+        config_destroy(config_a_leer);
+
+    }
+
+    return file_tag;
+       
+
+
+}

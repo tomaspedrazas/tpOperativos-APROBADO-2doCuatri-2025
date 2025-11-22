@@ -45,7 +45,6 @@ void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque);
 
 bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico);
 
-t_tag_metadata* leer_metadata_tag_v2(char* ruta_metadata_tag);
 
 char* obtener_bloque_fisico_desde_bloque_logico(char* path_logical_block, char* dir_physical_blocks);
 
