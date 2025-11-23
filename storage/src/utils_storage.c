@@ -435,7 +435,7 @@ void* manejar_worker(void *arg) {
 
                 recibir_operacion_commit(&nombre_file_a_commitear,&nombre_tag_a_commitear,&query_id,socket_worker);
 
-                int operacion_commit = commit_tag(nombre_file_a_commitear,nombre_tag_a_commitear,query_id,retardo_operacion_entero,ruta_archivo_files);
+                int operacion_commit = commit_tag(nombre_file_a_commitear,nombre_tag_a_commitear,query_id,retardo_operacion_entero,punto_montaje);
 
                 switch(operacion_commit)
                 {

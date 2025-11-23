@@ -1,8 +1,8 @@
 #include "commit_tag.h"
 
-int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_acceso_bloque_entero,char* ruta_files) {
+int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_acceso_bloque_entero,char* punto_montaje_fs) {
     
-    char* ruta_file_a_commitear = string_duplicate(ruta_files);
+    char* ruta_file_a_commitear = string_duplicate(ruta_archivo_files);
     string_append(&ruta_file_a_commitear,"/");
     string_append(&ruta_file_a_commitear,nombre_archivo);
 
@@ -27,6 +27,15 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
     ruta_metadata = string_duplicate(ruta_tag);
     string_append(&ruta_metadata,"/metadata.config");
 
+    char* ruta_directorio_bloques_logicos = string_duplicate(ruta_tag);
+
+    string_append(&ruta_directorio_bloques_logicos,"/logical_blocks");
+
+    char* ruta_archivo_bloque_fisico_0 = string_duplicate(ruta_archivo_bloques_fisicos);
+
+    string_append(&ruta_archivo_bloque_fisico_0,"/block0000.dat");
+
+    log_info(logger,"La ruta de aceso al bloque fisico 0 es: %s",ruta_archivo_bloque_fisico_0);
 
     
     t_config* metadata_tag = config_create(ruta_metadata);
@@ -36,6 +45,22 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
         log_error(logger,"No se pudo abrir el config de %s:%s",nombre_archivo,nombre_tag);
 
     }
+
+    log_info(logger,"La ruta del punto montaje es %s",punto_montaje_fs);
+
+    char* ruta_blocks_hash_index = string_duplicate(punto_montaje_fs);
+    string_append(&ruta_blocks_hash_index,"/blocks_hash_index.config");
+
+
+    t_config* block_hash_index_config = config_create(ruta_blocks_hash_index);
+
+    if(block_hash_index_config == NULL) {
+
+        log_error(logger,"No se pudo abrir el block_hash_index_config en la ruta %s",ruta_archivo_hash_index);
+
+     }
+
+
     
 
 
@@ -47,8 +72,49 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     char** bloques_fisicos_asociados = config_get_array_value(metadata_tag,"BLOCKS");
 
+    if(string_array_is_empty(bloques_fisicos_asociados)== true){
+
+        log_info(logger,"EL FILE:TAG no tiene bloques fisicos escritos asociados");
+
+
+    }
+
+    if(string_array_size(bloques_fisicos_asociados) == 1){
+
+        for(int i = 0; i < cantidad_bloques_file_tag; i++){
+
+         char* ruta_bloque_logico = string_duplicate(ruta_directorio_bloques_logicos);
+         
+         string_append(&ruta_bloque_logico,"/");
+         string_append(&ruta_bloque_logico,nombre_bloque_logico(i));
+
+         log_info(logger,"La ruta del bloque logico asociado al bloque fisico es %s",ruta_bloque_logico);
+
+         if(son_hardlinks(ruta_bloque_logico,ruta_archivo_bloque_fisico_0) == false){
+
+            log_info(logger,"El bloque logico %d apunta al bloque fisico %s",i,bloques_fisicos_asociados[0]);
+
+            char* value_a_incluir_en_config = formatear_block(bloques_fisicos_asociados[0]);
+
+            void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size);
+
+            config_set_value(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size),value_a_incluir_en_config);
+
+            config_save(block_hash_index_config);
+            
+            config_destroy(block_hash_index_config);
+
+            }   
+        
+
+          }
+
+        }
+
+
     if(string_array_is_empty(bloques_fisicos_asociados) == false && string_array_size(bloques_fisicos_asociados) > 1){
     
+        log_info(logger,"El FILE:TAG tiene mas de un bloque fisico asociado y hay que evaluar si hay que consolidar los bloques fisicos");
 
         for (int i = 0; i < cantidad_bloques_file_tag; i++) {
             int bloque_fisico = obtener_bloque_fisico_por_tag(ruta_tag, i);
@@ -60,7 +126,12 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
                 int bloque_existente = buscar_bloque_por_md5(md5_nuevo);
                 if (bloque_existente >= 0 && bloque_existente != bloque_fisico) {
                     reemplazar_bloque_fisico_en_config(metadata_tag, i, bloque_existente);
+
+                    pthread_mutex_lock(&mutex_bitmap);
                     marcar_bloque_libre(ruta_archivo_bitmap,bloque_fisico,cantidad_bloques);
+                    pthread_mutex_unlock(&mutex_bitmap);
+
+
                     log_info(logger, "##<%d> - Bloque físico %d deduplicado con %d en <%s>:<%s>",
                         id_query, bloque_fisico, bloque_existente, nombre_archivo, nombre_tag);
                 }
@@ -73,6 +144,8 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
     config_set_value(metadata_tag,"ESTADO","COMMITED");
 
     config_save(metadata_tag);
+
+    config_destroy(metadata_tag);
 
 
     log_info(logger,"##<%d> - Commit de File:Tag <%s>:<%s>",id_query,nombre_archivo,nombre_tag);
@@ -229,4 +302,18 @@ void reemplazar_bloque_fisico_en_config(t_config* cfg, int index, int bloque_exi
 
     config_set_value(cfg, "BLOCKS", buffer);
     free(buffer);
+}
+
+char* formatear_block(char* numero) {
+    // Convertimos a entero para validar y formatear
+    int n = atoi(numero);
+
+    // Reservamos memoria para "block" + 4 dígitos + '\0' = 10 chars
+    char* resultado = malloc(10);
+    if (!resultado) return NULL;
+
+    // Formateamos con ceros a la izquierda
+    sprintf(resultado, "block%04d", n);
+
+    return resultado; // IMPORTANTE: liberar con free() luego
 }

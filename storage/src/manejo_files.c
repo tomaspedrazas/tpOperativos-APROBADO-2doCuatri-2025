@@ -601,55 +601,7 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 }
 
 
-char* nombre_bloque_logico(int numero_bloque) {
-    // Reservamos memoria para el nombre: 6 dígitos + ".dat" + '\0' = 11 bytes
-    char* nombre = malloc(11);
-    if (nombre == NULL) {
-        perror("Error al reservar memoria para el nombre del bloque");
-        return NULL;
-    }
 
-    // Formateamos con ceros a la izquierda
-    sprintf(nombre, "%06d.dat", numero_bloque);
-
-    return nombre; // El caller debe hacer free(nombre)
-}
-
-
-void* leer_bloque_logico(char* ruta_bloque_logico, size_t tam_pagina) {
-
-    char ruta_real[PATH_MAX];
-
-    if (realpath(ruta_bloque_logico, ruta_real) == NULL) {
-        log_error(logger,"Error al resolver la ruta real");
-        return NULL;
-    }
-
-    FILE* archivo = fopen(ruta_real, "rb");
-    if (!archivo) {
-        log_error(logger,"No se pudo abrir el bloque físico");
-        return NULL;
-    }
-
-    // Reservar un buffer EXACTO del tamaño de página
-    void* buffer = malloc(tam_pagina);
-    if (!buffer) {
-        log_error(logger,"malloc");
-        fclose(archivo);
-        return NULL;
-    }
-
-    // Leer hasta tam_pagina bytes (puede leer menos si el archivo es corto)
-    size_t leidos = fread(buffer, 1, tam_pagina, archivo);
-
-    // Si el archivo tiene menos bytes → rellenar con ceros
-    if (leidos < tam_pagina) {
-        memset(buffer + leidos, 0, tam_pagina - leidos);
-    }
-
-    fclose(archivo);
-    return buffer;     // el caller debe hacer free()
-}
 
 
 int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque){
@@ -766,7 +718,9 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             log_info(logger,"El bloque fisico a escribir es: %d",bloque_fisico);
 
+            pthread_mutex_lock(&mutex_bitmap);
             marcar_bloque_ocupado(ruta_bitmap,bloque_fisico,cantidad_bloques); // Se marca el bloque fisico ocupado en el bitmap
+            pthread_mutex_unlock(&mutex_bitmap);
 
             log_info(logger,"##<%d> - Bloque Físico Reservado - Número de Bloque: <%d>",query_id,bloque_fisico);
             
@@ -797,7 +751,10 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
             }
 
             // sólo si link ok, actualizamos metadata
+            pthread_mutex_lock(&metadata_config);
             agregar_bloque_a_metadata_config(ruta_metadata_config, bloque_fisico);
+            pthread_mutex_unlock(&metadata_config);
+
             log_info(logger, "Se agregó hard link: %s -> %s y actualizado metadata", ruta_bloque_fisico_a_escribir, ruta_a_leer_bloque_logico);
 
             log_info(logger,"##<%d> - Bloque Lógico Escrito <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir);
@@ -963,16 +920,31 @@ void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque){
 
     if(string_array_is_empty(bloques_fisicos_asociados) == false){
 
-         log_info(logger,"Ingresa al if del array de Strings con datos previos");
+        char* blocks = string_new();
 
-         string_array_push(&bloques_fisicos_asociados,string_itoa(nuevo_bloque));
+        string_append(&blocks,"[");
 
-         log_info(logger,"El valor a incluir en BLOCKS es: %d",nuevo_bloque);
+        for(int i=0; i<	string_array_size(bloques_fisicos_asociados);i++){
 
-         config_set_value(config_metadata,"BLOCKS",*bloques_fisicos_asociados);
+        char* valor_a_incluir = bloques_fisicos_asociados[i];
 
-         config_save(config_metadata);
+        log_info(logger,"El bloque fisico a incluir en el array en la posicion %d es %s",i,valor_a_incluir);
+
+        string_append(&blocks,valor_a_incluir);
+        string_append(&blocks,",");
+
         
+       }
+
+       string_append(&blocks,string_itoa(nuevo_bloque));
+
+       string_append(&blocks,"]");
+
+       config_set_value(config_metadata,"BLOCKS",blocks);
+       
+       config_save(config_metadata);
+
+       free(blocks);
 
     }
     config_destroy(config_metadata);
