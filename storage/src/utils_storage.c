@@ -444,23 +444,31 @@ void* manejar_worker(void *arg) {
 
                     case 2:
 
-                    resultado_operacion_commit = ARCHIVO_NO_EXISTENTE;
+                        resultado_operacion_commit = ARCHIVO_NO_EXISTENTE;
 
-                    send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
+                        send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
 
-                    break;
+                        break;
 
                     case 3:
 
-                    resultado_operacion_commit = TAG_NO_EXISTENTE;
+                        resultado_operacion_commit = TAG_NO_EXISTENTE;
 
-                    send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
+                        send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
 
-                    break;
+                        break;
+
+                    case 10:
+
+                        resultado_operacion_commit = OK_OPERACION;
+
+                        send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
+
+                        break;
 
                     default:
 
-                    break;
+                        break;
 
                 }
 

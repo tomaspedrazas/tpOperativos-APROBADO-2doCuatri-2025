@@ -37,7 +37,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     log_info(logger,"La ruta de aceso al bloque fisico 0 es: %s",ruta_archivo_bloque_fisico_0);
 
-    
+    pthread_mutex_lock(&metadata_config);
     t_config* metadata_tag = config_create(ruta_metadata);
 
     if (metadata_tag == NULL)
@@ -52,6 +52,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
     string_append(&ruta_blocks_hash_index,"/blocks_hash_index.config");
 
 
+    pthread_mutex_lock(&mutex_block_hash_index);
     t_config* block_hash_index_config = config_create(ruta_blocks_hash_index);
 
     if(block_hash_index_config == NULL) {
@@ -61,14 +62,9 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
      }
 
 
-    
+    // int tamanio = config_get_int_value(metadata_tag,"TAMANIO");
 
-
-    // Recorrer bloques lógicos y recalcular MD5
-
-    int tamanio = config_get_int_value(metadata_tag,"TAMANIO");
-
-    int cantidad_bloques_file_tag = cantidad_bloques_necesarios(tamanio);
+    // int cantidad_bloques_file_tag = cantidad_bloques_necesarios(tamanio);
 
     char** bloques_fisicos_asociados = config_get_array_value(metadata_tag,"BLOCKS");
 
@@ -76,70 +72,232 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
         log_info(logger,"EL FILE:TAG no tiene bloques fisicos escritos asociados");
 
+        config_destroy(block_hash_index_config);
+
+        pthread_mutex_unlock(&mutex_block_hash_index);
+
 
     }
 
     if(string_array_size(bloques_fisicos_asociados) == 1){
 
-        for(int i = 0; i < cantidad_bloques_file_tag; i++){
+     log_info(logger,"Ingresa al caso que solo hay un bloque logico escrito y un solo bloque fisico asociado al FILE:TAG");
+
+      int iterador = 0;
+
+        while(iterador != string_array_size(bloques_fisicos_asociados))
+        
+        {
 
          char* ruta_bloque_logico = string_duplicate(ruta_directorio_bloques_logicos);
          
          string_append(&ruta_bloque_logico,"/");
-         string_append(&ruta_bloque_logico,nombre_bloque_logico(i));
+         string_append(&ruta_bloque_logico,nombre_bloque_logico(iterador));
 
-         log_info(logger,"La ruta del bloque logico asociado al bloque fisico es %s",ruta_bloque_logico);
 
-         if(son_hardlinks(ruta_bloque_logico,ruta_archivo_bloque_fisico_0) == false){
-
-            log_info(logger,"El bloque logico %d apunta al bloque fisico %s",i,bloques_fisicos_asociados[0]);
+            log_info(logger,"El bloque logico %d apunta al bloque fisico %s",iterador,bloques_fisicos_asociados[0]);
 
             char* value_a_incluir_en_config = formatear_block(bloques_fisicos_asociados[0]);
 
             void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size);
 
-            config_set_value(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size),value_a_incluir_en_config);
+            log_info(logger,"El hash del bloque logico al que apunta el bloque fisico: %d es %s",atoi(bloques_fisicos_asociados[0]),crypto_md5(contenido_bloque_logico,block_size));
 
-            config_save(block_hash_index_config);
+             if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == true)
             
-            config_destroy(block_hash_index_config);
+                {
+
+                log_info(logger,"Ingresa al IF donde reconoce que el hash se encuentra en el block_hash_index.config");
+
+                
+                char* bloque_fisico = config_get_string_value (block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size));
+
+                string_substring(bloque_fisico,5,4);
+
+                int numero_bloque_fisico_a_asociar_a_file_tag = atoi(bloque_fisico);
+
+                log_info(logger,"El bloque fisico que se debe asociar al FILE:TAG ya que tiene el mismo contenido es %d",numero_bloque_fisico_a_asociar_a_file_tag);
+
+                // Elimino hard_link de Bloque Logico a Bloque Fisico actual
+                
+                eliminar_hard_link(ruta_bloque_logico);
+
+                log_info(logger,"##<%d> - <%s>:<%s> Se eliminó el hard link del bloque lógico <%d> al bloque físico <%d>",id_query,nombre_archivo,nombre_tag,iterador,atoi(bloques_fisicos_asociados[0]));
+
+                //Asocio hard_link a nuevo Bloque Fisico 
+
+                char* ruta_bloque_fisico_a_asociar = string_duplicate(ruta_archivo_bloques_fisicos);
+
+                string_append(&ruta_bloque_fisico_a_asociar,formatear_block(bloque_fisico));
+
+                crear_hard_link(ruta_bloque_logico,ruta_bloque_fisico_a_asociar);
+
+                log_info(logger,"##<%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",id_query,nombre_archivo,nombre_tag,iterador,numero_bloque_fisico_a_asociar_a_file_tag);
+
+                //Actualizo bitmap
+
+
+                pthread_mutex_lock(&mutex_bitmap);
+                marcar_bloque_libre(ruta_archivo_bitmap,atoi(bloques_fisicos_asociados[0]),cantidad_bloques);
+                pthread_mutex_unlock(&mutex_bitmap);
+
+                log_info(logger,"##<%d> - Bloque Físico Liberado - Número de Bloque: <%d>",id_query,atoi(bloques_fisicos_asociados[0]));
+
+                //Actualizo metadata.config
+
+                char* blocks_a_actualizar = string_new();
+                string_append(&blocks_a_actualizar,"[");
+                string_append(&blocks_a_actualizar,string_itoa(numero_bloque_fisico_a_asociar_a_file_tag));
+                string_append(&blocks_a_actualizar,"]");
+
+                config_set_value(metadata_tag,"BLOCKS",blocks_a_actualizar);
+                config_save(metadata_tag);
+                
+                }
+
+            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == false)
+            
+                {
+
+                log_info(logger,"Ingresa al IF donde  el HASH NO se encuentra en el block_hash_index.config");
+
+                config_set_value(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size),value_a_incluir_en_config);
+                
+                }
+
+
+                iterador ++;
+
 
             }   
         
 
           }
 
-        }
 
 
     if(string_array_is_empty(bloques_fisicos_asociados) == false && string_array_size(bloques_fisicos_asociados) > 1){
     
         log_info(logger,"El FILE:TAG tiene mas de un bloque fisico asociado y hay que evaluar si hay que consolidar los bloques fisicos");
 
-        for (int i = 0; i < cantidad_bloques_file_tag; i++) {
-            int bloque_fisico = obtener_bloque_fisico_por_tag(ruta_tag, i);
-            if (bloque_fisico < 0) continue;
+        char* blocks_a_actualizar = string_new();
 
-                char* md5_nuevo = calcular_md5_bloque(bloque_fisico,ruta_archivo_bloques_fisicos);
+        string_append(&blocks_a_actualizar,"[");
 
-                // Si hay duplicados, deduplicar y liberar bloque
-                int bloque_existente = buscar_bloque_por_md5(md5_nuevo);
-                if (bloque_existente >= 0 && bloque_existente != bloque_fisico) {
-                    reemplazar_bloque_fisico_en_config(metadata_tag, i, bloque_existente);
+        for(int i=0;i<string_array_size(bloques_fisicos_asociados);i++){
 
-                    pthread_mutex_lock(&mutex_bitmap);
-                    marcar_bloque_libre(ruta_archivo_bitmap,bloque_fisico,cantidad_bloques);
-                    pthread_mutex_unlock(&mutex_bitmap);
+         char* ruta_bloque_logico = string_duplicate(ruta_directorio_bloques_logicos);
+         
+         string_append(&ruta_bloque_logico,"/");
+         string_append(&ruta_bloque_logico,nombre_bloque_logico(i));
+
+         void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size);
+        
+            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == true)
+            {
+
+                char* bloque_fisico_a_asociar = config_get_string_value (block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size));
+
+                char* bloque_fisico_a_liberar = bloques_fisicos_asociados[i];
+
+                string_substring(bloque_fisico_a_asociar ,5,4);
+
+                int numero_bloque_fisico_a_asociar_a_file_tag = atoi(bloque_fisico_a_asociar);
+
+                log_info(logger,"El bloque fisico que se debe asociar al FILE:TAG ya que tiene el mismo contenido es %d y el bloque fisico a liberar es %d",numero_bloque_fisico_a_asociar_a_file_tag,atoi(bloque_fisico_a_liberar));
+
+               // Elimino hard_link de Bloque Logico a Bloque Fisico actual
+                
+                eliminar_hard_link(ruta_bloque_logico);
+
+                log_info(logger,"##<%d> - <%s>:<%s> Se eliminó el hard link del bloque lógico <%d> al bloque físico <%d>",id_query,nombre_archivo,nombre_tag,i,atoi(bloque_fisico_a_liberar));
+
+                //Asocio hard_link a nuevo Bloque Fisico 
+
+                char* ruta_bloque_fisico_a_asociar = string_duplicate(ruta_archivo_bloques_fisicos);
+
+                string_append(&ruta_bloque_fisico_a_asociar,formatear_block(bloque_fisico_a_asociar));
+
+                crear_hard_link(ruta_bloque_logico,ruta_bloque_fisico_a_asociar);
+
+                log_info(logger,"##<%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",id_query,nombre_archivo,nombre_tag,i,numero_bloque_fisico_a_asociar_a_file_tag);
 
 
-                    log_info(logger, "##<%d> - Bloque físico %d deduplicado con %d en <%s>:<%s>",
-                        id_query, bloque_fisico, bloque_existente, nombre_archivo, nombre_tag);
+                //Actualizo bitmap
+                pthread_mutex_lock(&mutex_bitmap);
+                marcar_bloque_libre(ruta_archivo_bitmap,atoi(bloque_fisico_a_liberar),cantidad_bloques);
+                pthread_mutex_unlock(&mutex_bitmap);
+
+                log_info(logger,"##<%d> - Bloque Físico Liberado - Número de Bloque: <%d>",id_query,atoi(bloque_fisico_a_liberar));
+
+                //Actualizo metadata.config
+
+                if(i !=  string_array_size(bloques_fisicos_asociados) - 1)
+                {
+
+                    string_append(&blocks_a_actualizar,bloque_fisico_a_asociar);
+                    string_append(&blocks_a_actualizar,",");
+
                 }
 
-            free(md5_nuevo);
-        }
+                if (i ==  string_array_size(bloques_fisicos_asociados) - 1)
+                {
+
+                    string_append(&blocks_a_actualizar,bloque_fisico_a_asociar);
+
+                }
+
+            }
+
+            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == false)
+            {
+                
+                //Agregar nuevo HASH a block_hash_index_config
+
+                char* block_a_incluir_en_config = formatear_block(bloques_fisicos_asociados[i]);
+
+                config_set_value(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size),block_a_incluir_en_config);
+
+                config_save(block_hash_index_config);
+
+
+                //Sigo completando el char* Blocks para luego actualizar el metadata.config
+
+                if (i !=  string_array_size(bloques_fisicos_asociados) - 1)
+                {
+                    
+                    string_append(&blocks_a_actualizar,bloques_fisicos_asociados[i]);
+                    string_append(&blocks_a_actualizar,",");
+
+                }
+
+                if (i ==  string_array_size(bloques_fisicos_asociados) - 1)
+                {
+                    string_append(&blocks_a_actualizar,bloques_fisicos_asociados[i]);
+                }
+
+            }
+
+         }   
+        
+
+       string_append(&blocks_a_actualizar,"]");
+
+       config_set_value(metadata_tag,"BLOCKS",blocks_a_actualizar);
+
+       config_save(metadata_tag);
 
     }
+
+    //Actualizo block_hash_index_config
+
+    config_save(block_hash_index_config);
+            
+    config_destroy(block_hash_index_config);
+
+    pthread_mutex_unlock(&mutex_block_hash_index);
+
+    //Actualizo metadata.config del FILE:TAG
 
     config_set_value(metadata_tag,"ESTADO","COMMITED");
 
@@ -147,13 +305,15 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     config_destroy(metadata_tag);
 
+    pthread_mutex_unlock(&metadata_config);
+
 
     log_info(logger,"##<%d> - Commit de File:Tag <%s>:<%s>",id_query,nombre_archivo,nombre_tag);
 
     free(ruta_tag);
     free(ruta_metadata);
 
-    return 0;
+    return 10;
 }
 
 

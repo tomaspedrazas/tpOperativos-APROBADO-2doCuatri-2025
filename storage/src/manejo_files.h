@@ -21,6 +21,7 @@
 #include <sys/stat.h>
 #include <semaforos_storage.h>
 #include <creacion_files.h>
+#include <manejo_bloques_logicos.h>
 
 int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombre_tag_a_buscar,int block_size,char* ruta_storage,int cantidad_bloques_fisicos,int query_id,char* ruta_file);
 t_tag* leer_metadata_tag(const char* ruta_tag,char* ruta_storage);
@@ -34,8 +35,6 @@ void actualizar_tamanio_metadata(char* ruta_metadata,int nuevo_tamanio);
 
 
 int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int numero_bloque_logico,void** contenido_a_leer,int retardo_acceso_bloque_entero,int query_id,char* ruta_archivo_files,int block_size);
-char* nombre_bloque_logico(int numero_bloque);
-void* leer_bloque_logico(char* ruta_bloque_logico, size_t tamanio_out);
 
 int escribir_bloque_logico_archivo(char* ruta_file_a_escribir,char* ruta_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque);
 bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const char* ruta_bloque_fisico_cero);

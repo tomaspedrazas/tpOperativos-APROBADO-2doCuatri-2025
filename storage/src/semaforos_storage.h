@@ -11,6 +11,8 @@ extern pthread_mutex_t mutex_bitmap;
 
 extern pthread_mutex_t metadata_config;
 
+extern pthread_mutex_t mutex_block_hash_index;
+
 void aumentar_contador_worker(int *contador_worker);
 
 void decrementar_contador_worker(int *contador_worker);
