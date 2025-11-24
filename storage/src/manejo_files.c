@@ -211,7 +211,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             // sólo si link ok, actualizamos metadata
             pthread_mutex_lock(&mutex_metadata_config);
-            agregar_bloque_a_metadata_config(ruta_metadata_config, bloque_fisico);
+            agregar_bloque_a_metadata_config(ruta_metadata_config, bloque_fisico,numero_bloque_logico_a_escribir);
             pthread_mutex_unlock(&mutex_metadata_config);
 
             log_info(logger, "Se agregó hard link: %s -> %s y actualizado metadata", ruta_bloque_fisico_a_escribir, ruta_a_leer_bloque_logico);
@@ -343,7 +343,7 @@ bool escribir_en_archivo(const char* ruta, const void* contenido) {
     return true;
 }
 
-void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque){
+void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque,int numero_bloque_logico){
 
     t_config* config_metadata = config_create(ruta_metadata);
 
@@ -383,19 +383,49 @@ void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque){
 
         string_append(&blocks,"[");
 
+
         for(int i=0; i<	string_array_size(bloques_fisicos_asociados);i++){
 
-        char* valor_a_incluir = bloques_fisicos_asociados[i];
+            char* valor_a_incluir = bloques_fisicos_asociados[i];
 
-        log_info(logger,"El bloque fisico a incluir en el array en la posicion %d es %s",i,valor_a_incluir);
+            log_info(logger,"El bloque fisico a incluir en el array en la posicion %d es %s",i,valor_a_incluir);
 
-        string_append(&blocks,valor_a_incluir);
-        string_append(&blocks,",");
+            if (i != numero_bloque_logico && i != string_array_size(bloques_fisicos_asociados) -1)
+            {
+                
+                string_append(&blocks,valor_a_incluir);
+                string_append(&blocks,",");
+
+            }
+
+            if (i != numero_bloque_logico && i == string_array_size(bloques_fisicos_asociados) -1)
+            {
+                
+                string_append(&blocks,valor_a_incluir);
+
+            }
+            
+            
+
+            if (i == numero_bloque_logico && i != string_array_size(bloques_fisicos_asociados) -1)
+            {
+
+                string_append(&blocks,string_itoa(nuevo_bloque));
+                string_append(&blocks,",");
+                
+            }
+
+            if(i == numero_bloque_logico && i == string_array_size(bloques_fisicos_asociados) -1)
+            {
+
+                string_append(&blocks,string_itoa(nuevo_bloque));
+
+            }
+
+            free(valor_a_incluir);
 
         
        }
-
-       string_append(&blocks,string_itoa(nuevo_bloque));
 
        string_append(&blocks,"]");
 
