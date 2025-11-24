@@ -9,7 +9,7 @@ pthread_mutex_t mutex_bitmap = PTHREAD_MUTEX_INITIALIZER;
 
 pthread_mutex_t mutex_block_hash_index = PTHREAD_MUTEX_INITIALIZER;
 
-pthread_mutex_t metadata_config = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_metadata_config = PTHREAD_MUTEX_INITIALIZER;
 
 
 void aumentar_contador_worker(int *contador_worker){

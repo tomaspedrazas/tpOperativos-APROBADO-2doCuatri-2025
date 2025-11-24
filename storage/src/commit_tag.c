@@ -37,7 +37,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     log_info(logger,"La ruta de aceso al bloque fisico 0 es: %s",ruta_archivo_bloque_fisico_0);
 
-    pthread_mutex_lock(&metadata_config);
+    pthread_mutex_lock(&mutex_metadata_config);
     t_config* metadata_tag = config_create(ruta_metadata);
 
     if (metadata_tag == NULL)
@@ -327,7 +327,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     config_destroy(metadata_tag);
 
-    pthread_mutex_unlock(&metadata_config);
+    pthread_mutex_unlock(&mutex_metadata_config);
 
 
     log_info(logger,"##<%d> - Commit de File:Tag <%s>:<%s>",id_query,nombre_archivo,nombre_tag);

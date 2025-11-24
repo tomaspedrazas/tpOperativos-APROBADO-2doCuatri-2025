@@ -252,6 +252,13 @@ void* manejar_worker(void *arg) {
 
                     break;
 
+                case 18:
+
+                    resultado_operacion_truncado = OK_OPERACION;
+
+                    send(socket_worker,&resultado_operacion_truncado,sizeof(op_code),0);
+
+                    break;
 
                 default:
 

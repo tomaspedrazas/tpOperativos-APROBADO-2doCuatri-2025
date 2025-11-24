@@ -20,6 +20,7 @@
 #include <tag_file.h>
 #include <unistd.h>
 #include <eliminar_tag.h>
+#include <truncar_tag.h>
 
 
 extern char* puerto_escucha_storage;

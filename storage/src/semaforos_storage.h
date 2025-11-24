@@ -9,7 +9,7 @@ extern pthread_mutex_t mutex_filesystem;
 
 extern pthread_mutex_t mutex_bitmap;
 
-extern pthread_mutex_t metadata_config;
+extern pthread_mutex_t mutex_metadata_config;
 
 extern pthread_mutex_t mutex_block_hash_index;
 
