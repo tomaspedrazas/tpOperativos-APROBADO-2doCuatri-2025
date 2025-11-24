@@ -112,9 +112,11 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
                 
                 char* bloque_fisico = config_get_string_value (block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size));
 
-                string_substring(bloque_fisico,5,4);
+                char* numero_bloque_fisico_a_incorporar = string_substring(bloque_fisico,5,4);
 
-                int numero_bloque_fisico_a_asociar_a_file_tag = atoi(bloque_fisico);
+                log_info(logger,"El valor como char* del bloque fisico que debe asociarse al FILE:TAG es %s",numero_bloque_fisico_a_incorporar);
+
+                int numero_bloque_fisico_a_asociar_a_file_tag = atoi(numero_bloque_fisico_a_incorporar);
 
                 log_info(logger,"El bloque fisico que se debe asociar al FILE:TAG ya que tiene el mismo contenido es %d",numero_bloque_fisico_a_asociar_a_file_tag);
 
@@ -128,9 +130,11 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
                 char* ruta_bloque_fisico_a_asociar = string_duplicate(ruta_archivo_bloques_fisicos);
 
-                string_append(&ruta_bloque_fisico_a_asociar,formatear_block(bloque_fisico));
+                string_append(&ruta_bloque_fisico_a_asociar,"/");
+                string_append(&ruta_bloque_fisico_a_asociar, formatear_block(numero_bloque_fisico_a_incorporar));
+                string_append(&ruta_bloque_fisico_a_asociar,".dat");
 
-                crear_hard_link(ruta_bloque_logico,ruta_bloque_fisico_a_asociar);
+                crear_hard_link(ruta_bloque_fisico_a_asociar,ruta_bloque_logico);
 
                 log_info(logger,"##<%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",id_query,nombre_archivo,nombre_tag,iterador,numero_bloque_fisico_a_asociar_a_file_tag);
 
@@ -200,9 +204,10 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
                 char* bloque_fisico_a_liberar = bloques_fisicos_asociados[i];
 
-                string_substring(bloque_fisico_a_asociar ,5,4);
 
-                int numero_bloque_fisico_a_asociar_a_file_tag = atoi(bloque_fisico_a_asociar);
+                char* numero_bloque_fisico_a_incorporar = string_substring(bloque_fisico_a_asociar,5,4);
+
+                int numero_bloque_fisico_a_asociar_a_file_tag = atoi(numero_bloque_fisico_a_incorporar);
 
                 log_info(logger,"El bloque fisico que se debe asociar al FILE:TAG ya que tiene el mismo contenido es %d y el bloque fisico a liberar es %d",numero_bloque_fisico_a_asociar_a_file_tag,atoi(bloque_fisico_a_liberar));
 
@@ -216,9 +221,11 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
                 char* ruta_bloque_fisico_a_asociar = string_duplicate(ruta_archivo_bloques_fisicos);
 
-                string_append(&ruta_bloque_fisico_a_asociar,formatear_block(bloque_fisico_a_asociar));
+                string_append(&ruta_bloque_fisico_a_asociar,"/");
+                string_append(&ruta_bloque_fisico_a_asociar,formatear_block(numero_bloque_fisico_a_incorporar));
+                string_append(&ruta_bloque_fisico_a_asociar,".dat");
 
-                crear_hard_link(ruta_bloque_logico,ruta_bloque_fisico_a_asociar);
+                crear_hard_link(ruta_bloque_fisico_a_asociar,ruta_bloque_logico);
 
                 log_info(logger,"##<%d> - <%s>:<%s> Se agregó el hard link del bloque lógico <%d> al bloque físico <%d>",id_query,nombre_archivo,nombre_tag,i,numero_bloque_fisico_a_asociar_a_file_tag);
 
@@ -357,66 +364,7 @@ int obtener_bloque_fisico_por_tag(char* ruta_metadata,int iterador){
 }
 
 
-char* calcular_md5_bloque(int bloque_fisico,char* ruta_directorio_bloques_fisicos){
 
-
-    char ruta_bloque[256];
-    sprintf(ruta_bloque, "%s/block%04d", ruta_directorio_bloques_fisicos, bloque_fisico);
-
-    FILE* f = fopen(ruta_bloque, "rb");
-    if (!f) return NULL;
-
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-
-    void* buffer = malloc(size);
-    fread(buffer, 1, size, f);
-    fclose(f);
-
-    char* digest = crypto_md5(buffer, size);
-    free(buffer);
-
-    // convertir a string hex
-    char* md5_str = malloc(33);
-    for (int i = 0; i < 16; i++)
-        sprintf(&md5_str[i * 2], "%02x", digest[i]);
-
-    md5_str[32] = '\0';
-
-    log_info(logger,"El hash calculado para el bloque fisico %s es: %s",ruta_bloque,md5_str);
-
-    free(digest);
-    return md5_str;
-
-
-}
-
-
-int buscar_bloque_por_md5(char* md5_buscado){
-
-    FILE* f = fopen("blocks_hash_index.config", "r");
-    if (!f) return -1;
-
-    char linea[256];
-    while (fgets(linea, sizeof(linea), f)) {
-
-        char hash[64], bloque_str[64];
-        sscanf(linea, "%[^=]=%s", hash, bloque_str);
-
-        if (strcmp(hash, md5_buscado) == 0) {
-            int numero;
-            sscanf(bloque_str, "block%04d", &numero);
-            fclose(f);
-            return numero;
-        }
-    }
-
-    fclose(f);
-    return -1;
-
-
-}
 
 
 void reemplazar_bloque_fisico_en_config(t_config* cfg, int index, int bloque_existente) {

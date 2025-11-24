@@ -744,11 +744,11 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
                 // por ejemplo, marcar el bloque físico como libre y devolver error
                 }
 
-            if (!crear_hard_link(ruta_bloque_fisico_a_escribir, ruta_a_leer_bloque_logico)) {
-                log_error(logger, "Fallo al crear hard link físico->lógico. Intentando cleanup.");
-                // revertir: marcar bloque físico libre en bitmap, unlink ruta_bloque_fisico_a_escribir si hace falta, etc.
-                return 12;
-            }
+            if (!crear_hard_link(ruta_bloque_fisico_a_escribir,ruta_a_leer_bloque_logico)) 
+            {
+            log_error(logger, "Fallo al crear hard link logico->fisico. Intentando cleanup.");
+             return 12;
+            }               
 
             // sólo si link ok, actualizamos metadata
             pthread_mutex_lock(&metadata_config);

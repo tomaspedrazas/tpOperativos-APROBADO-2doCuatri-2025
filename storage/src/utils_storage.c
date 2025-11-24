@@ -343,9 +343,7 @@ void* manejar_worker(void *arg) {
 
                 recibir_operacion_write(&nombre_file_a_escribir,&nombre_tag_a_escribir,&numero_bloque_logico_a_escribir,&query_id,socket_worker,&contenido_a_escribir);
 
-                pthread_mutex_lock(&mutex_filesystem);
                 int operacion_write = escribir_bloque_logico_archivo(nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje,cantidad_bloques,query_id,contenido_a_escribir,block_size);
-                pthread_mutex_unlock(&mutex_filesystem);
 
                 switch(operacion_write)
                 {

@@ -278,7 +278,7 @@ bool crear_hard_link(char* ruta_fisica,char* ruta_logica) {
                   ruta_fisica, ruta_logica, strerror(errno));
         return false;
     }
-    log_info(logger, "Hard link creado: %s -> %s", ruta_fisica, ruta_logica);
+    // log_info(logger, "Hard link creado: %s -> %s", ruta_logica, ruta_fisica);
     return true;
 }
 
