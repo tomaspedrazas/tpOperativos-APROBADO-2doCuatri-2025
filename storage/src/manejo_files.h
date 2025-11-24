@@ -22,6 +22,7 @@
 #include <semaforos_storage.h>
 #include <creacion_files.h>
 #include <manejo_bloques_logicos.h>
+#include <utils_storage.h>
 
 
 
@@ -30,7 +31,7 @@ int read_bloque_logico_archivo(char* ruta_file_a_leer,char* ruta_tag_a_leer,int 
 int escribir_bloque_logico_archivo(char* ruta_file_a_escribir,char* ruta_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque);
 bool bloque_logico_apunta_a_fisico_cero(const char* ruta_bloque_logico, const char* ruta_bloque_fisico_cero);
 char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque);
-bool escribir_en_archivo(const char* ruta, const void* contenido);
+bool escribir_en_archivo(const char* ruta, const void* contenido,int retardo_acceso_bloque_entero);
 void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque,int numero_bloque_logico);
 
 bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico);

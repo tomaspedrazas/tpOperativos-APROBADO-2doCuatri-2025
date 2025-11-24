@@ -90,7 +90,8 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     }
 
-    if(string_array_size(bloques_fisicos_asociados) == 1){
+    if(string_array_size(bloques_fisicos_asociados) == 1)
+    {
 
      log_info(logger,"Ingresa al caso que solo hay un bloque logico escrito y un solo bloque fisico asociado al FILE:TAG");
 
@@ -110,11 +111,11 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
             char* value_a_incluir_en_config = formatear_block(bloques_fisicos_asociados[0]);
 
-            void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size);
+            void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
 
             log_info(logger,"El hash del bloque logico al que apunta el bloque fisico: %d es %s",atoi(bloques_fisicos_asociados[0]),crypto_md5(contenido_bloque_logico,block_size));
 
-             if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == true)
+             if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == true && atoi(bloques_fisicos_asociados[iterador]) != 0)
             
                 {
 
@@ -169,10 +170,12 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
                 config_save(metadata_tag);
 
                 log_info(logger,"##<%d> - <%s>:<%s> Bloque Lógico <%d> se reasigna de <%d> a <%d>",id_query,nombre_archivo,nombre_tag,iterador,atoi(bloques_fisicos_asociados[0]),numero_bloque_fisico_a_asociar_a_file_tag);
+
+                free(blocks_a_actualizar);
                 
                 }
 
-            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == false)
+            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == false && atoi(bloques_fisicos_asociados[iterador]) != 0)
             
                 {
 
@@ -181,6 +184,21 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
                 config_set_value(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size),value_a_incluir_en_config);
                 
                 }
+
+            if (atoi(bloques_fisicos_asociados[iterador]) == 0)
+            {
+                char* blocks_a_actualizar = string_new();
+
+                string_append(&blocks_a_actualizar,"[");
+                string_append(&blocks_a_actualizar,"0");
+                string_append(&blocks_a_actualizar,"]");
+
+                config_set_value(metadata_tag,"BLOCKS",blocks_a_actualizar);
+                config_save(metadata_tag);
+
+                free(blocks_a_actualizar);
+            }
+            
 
 
                 iterador ++;
@@ -208,14 +226,14 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
          string_append(&ruta_bloque_logico,"/");
          string_append(&ruta_bloque_logico,nombre_bloque_logico(i));
 
-         void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size);
+         void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
         
-            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == true)
+            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == true && atoi(bloques_fisicos_asociados[i]) != 0)
             {
 
-                char* bloque_fisico_a_asociar = config_get_string_value (block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size));
-
                 char* bloque_fisico_a_liberar = bloques_fisicos_asociados[i];
+
+                char* bloque_fisico_a_asociar = config_get_string_value (block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size));
 
 
                 char* numero_bloque_fisico_a_incorporar = string_substring(bloque_fisico_a_asociar,5,4);
@@ -271,7 +289,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
             }
 
-            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == false)
+            if (config_has_property(block_hash_index_config,crypto_md5(contenido_bloque_logico,block_size)) == false && atoi(bloques_fisicos_asociados[i]) != 0)
             {
                 
                 //Agregar nuevo HASH a block_hash_index_config
@@ -297,6 +315,21 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
                 {
                     string_append(&blocks_a_actualizar,bloques_fisicos_asociados[i]);
                 }
+
+            }
+
+            if(atoi(bloques_fisicos_asociados[i]) == 0 && i !=  string_array_size(bloques_fisicos_asociados) - 1)
+            {
+
+                string_append(&blocks_a_actualizar,"0");
+                string_append(&blocks_a_actualizar,",");
+
+            }
+
+            if(atoi(bloques_fisicos_asociados[i]) == 0 && i ==  string_array_size(bloques_fisicos_asociados) - 1)
+            {
+
+                string_append(&blocks_a_actualizar,"0");
 
             }
 

@@ -24,7 +24,7 @@
 
 char* nombre_bloque_logico(int numero_bloque);
 
-void* leer_bloque_logico(char* ruta_bloque_logico, size_t tamanio_out);
+void* leer_bloque_logico(char* ruta_bloque_logico, size_t tamanio_out,int retardo_acceso_bloque_entero);
 
 
 bool son_hardlinks(char* path1,char* path2);

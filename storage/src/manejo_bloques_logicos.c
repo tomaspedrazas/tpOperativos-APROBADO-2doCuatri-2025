@@ -16,7 +16,7 @@ char* nombre_bloque_logico(int numero_bloque) {
 }
 
 
-void* leer_bloque_logico(char* ruta_bloque_logico, size_t tam_pagina) {
+void* leer_bloque_logico(char* ruta_bloque_logico, size_t tam_pagina,int retardo_acceso_bloque_entero) {
 
     char ruta_real[PATH_MAX];
 
@@ -40,6 +40,7 @@ void* leer_bloque_logico(char* ruta_bloque_logico, size_t tam_pagina) {
     }
 
     // Leer hasta tam_pagina bytes (puede leer menos si el archivo es corto)
+    usleep(retardo_acceso_bloque_entero * 100);
     size_t leidos = fread(buffer, 1, tam_pagina, archivo);
 
     // Si el archivo tiene menos bytes → rellenar con ceros

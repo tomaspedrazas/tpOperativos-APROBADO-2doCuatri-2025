@@ -39,7 +39,7 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
     log_info(logger,"Se debe retornar el contenido del bloque logico %d que se buscara en la ruta %s",numero_bloque_logico,ruta_a_leer_bloque_logico);
 
     pthread_mutex_lock(&mutex_filesystem);
-    *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico,(size_t) block_size);
+    *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
     pthread_mutex_unlock(&mutex_filesystem);
 
     log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
@@ -154,7 +154,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             
 
-            printf("Se busca bloque fisico nuevo para escribir y marcar en bitmap el bloque ocupado");
+            log_info(logger,"Se busca bloque fisico nuevo para escribir y marcar en bitmap el bloque ocupado");
 
             log_info(logger,"La ruta del bitmap a recorrer para el WRITE es %s",ruta_bitmap);
 
@@ -190,18 +190,20 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
             ruta_bloque_fisico_a_escribir = obtener_ruta_bloque_fisico(directorio_bloques_fisicos,bloque_fisico);
 
             // escribir archivo físico ya lo hiciste antes y debe devolver éxito
-            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir)) {
+            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir,contenido_a_escribir,retardo_acceso_bloque_entero))
+            {
                 log_error(logger, "No se pudo escribir archivo físico %s", ruta_bloque_fisico_a_escribir);
                 // manejar error (liberar bitmap, etc.)
                 return 11;
-                }
+            }
 
             // ahora actualizamos el link lógico:
-            if (!eliminar_hard_link(ruta_a_leer_bloque_logico)) {
+            if (!eliminar_hard_link(ruta_a_leer_bloque_logico)) 
+            {
                 log_error(logger, "No se pudo eliminar el hard link lógico previo %s", ruta_a_leer_bloque_logico);
                 // decidir rollback o continuar según tu política
                 // por ejemplo, marcar el bloque físico como libre y devolver error
-                }
+            }
 
             if (!crear_hard_link(ruta_bloque_fisico_a_escribir,ruta_a_leer_bloque_logico)) 
             {
@@ -238,7 +240,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             ruta_bloque_fisico_a_escribir = obtener_bloque_fisico_desde_bloque_logico(ruta_a_leer_bloque_logico,ruta_directorio_bloque_fisicos);
 
-            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir)) {
+            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir,retardo_acceso_bloque_entero)) {
                 log_error(logger, "No se pudo escribir archivo físico %s", ruta_bloque_fisico_a_escribir);
                 // manejar error (liberar bitmap, etc.)
                 return 11;
@@ -308,7 +310,7 @@ char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque)
 }
 
 
-bool escribir_en_archivo(const char* ruta, const void* contenido) {
+bool escribir_en_archivo(const char* ruta, const void* contenido,int retardo_acceso_bloque_entero) {
 
     FILE* archivo = fopen(ruta, "w");
     if (archivo == NULL) {
@@ -320,6 +322,7 @@ bool escribir_en_archivo(const char* ruta, const void* contenido) {
     // escribir sin asumir que es texto — usar fwrite en vez de fputs
     size_t longitud = strlen((const char*)contenido);
 
+    usleep(retardo_acceso_bloque_entero * 100);
     size_t escrito = fwrite(contenido, 1, longitud, archivo);
 
     if (escrito < longitud) {
