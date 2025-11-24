@@ -152,7 +152,7 @@ void gestionar_master()
             log_info(logger, "El PC de la Query con id: %d, luego de ejecutar es: %d.", query_recibida->id_query, query_recibida->pc_query);
 
             if(finalizo == 0){  //en caso que no se termine ni por error, desalojo o END(no deberia entrar nunca aca)
-                t_paquete* paquete = crear_paquete(FINALIZACION_QUERY);
+                t_paquete* paquete = crear_paquete(FINALIZACION_QUERY_OK);
             
                 agregar_a_paquete(paquete, &query_recibida->id_query, sizeof(int));
                 agregar_a_paquete(paquete, &query_recibida->pc_query, sizeof(int));
@@ -318,8 +318,9 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         //verificacion de solicitud de desalojo
         op_code op_desalojo_master = recibir_desalojo_master(conexion_master);
         if(op_desalojo_master == DESALOJAR_QUERY){
+            //TODO, hacer flush(llamar a la funcion)
             log_info(logger, "## Query <%d>: Desalojada por pedido del Master", query->id_query);
-            t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY);
+            t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_DESALOJADA);
             agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));
             agregar_a_paquete(paquete_query_desalojada, &query->pc_query, sizeof(int));
             enviar_paquete(paquete_query_desalojada, conexion_master);

@@ -60,7 +60,6 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         char *archivo_a_modificar = strtok(parametro, ":");
         char *tag = strtok(NULL, ":");
 
-        //TODO, ver si poner un if para ver si es multiplo del tamaño de bloque, pero si no lo es???
         int nuevo_tamanio = atoi(instruccion->valor2);
 
         log_info(logger, "Se recibio la instruccion: TRUNCATE, el archivo: %s, tag: %s, y tamaño: %d", archivo_a_modificar, tag, nuevo_tamanio);
@@ -96,8 +95,6 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             log_info(logger, "## Query %d: - Instrucción realizada: TRUNCATE", query->id_query);
             query->pc_query += 1;
         }
-
-
 
     break;
     }
@@ -284,8 +281,6 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             query->pc_query += 1;
         }
 
-
-
         break;
     }
     case COMMIT:{
@@ -439,16 +434,14 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         if(respuesta_storage(conexion_storage, query) == 1)
         {
-            
             log_info(logger, "## Query %d: - Instrucción realizada: DELETE", query->id_query);
             query->pc_query += 1;
         }
 
-
         break;
     }
     case END:{
-        t_paquete* paquete_end = crear_paquete(END_FILE);
+        t_paquete* paquete_end = crear_paquete(FINALIZACION_QUERY_OK);
         agregar_a_paquete(paquete_end, &query->id_query, sizeof(int));
         agregar_a_paquete(paquete_end, &query->pc_query, sizeof(int));
         enviar_paquete(paquete_end, conexion_master);
@@ -590,25 +583,15 @@ bool respuesta_storage(int conexion_storage, t_query *query){
         return true;
     }else{
         log_info(logger, "## Query <%d>: Desalojada por error en STORAGE", query->id_query);
-        t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY);
+        t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_ERROR);
         agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));
         agregar_a_paquete(paquete_query_desalojada, &query->pc_query, sizeof(int));
+        agregar_a_paquete(paquete_query_desalojada, &cod_respuesta_storage, sizeof(op_code));
         enviar_paquete(paquete_query_desalojada, conexion_master);
         eliminar_paquete(paquete_query_desalojada);
         finalizo = 1;
         return false;
     }
-    /*switch(cod_respuesta_storage){
-        case OK_OPERACION:
-            return true;
-            break;
-        case ARCHIVO_YA_EXISTE_EN_STORAGE:
-            desalojar_query(conexion_master, )
-
-            break;
-        case default:
-            break; 
-    }*/
 }
 
 bool enviar_write_a_storage(char* file,char* tag,int nro_pagina,void* buffer,int tam_pagina,t_query* query,int conexion_storage){
