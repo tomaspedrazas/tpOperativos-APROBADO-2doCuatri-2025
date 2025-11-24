@@ -22,12 +22,17 @@
 #include <semaforos_storage.h>
 #include <commit_tag.h>
 #include <creacion_files.h>
+#include <utils_storage.h>
+#include <funciones_auxiliares_bloques.h>
+#include <manejo_bloques_logicos.h>
 
 //int eliminar_tag(const char* nombre_archivo, const char* nombre_tag, int id_query,int retardo_operacion);
 void eliminar_hard_link_bloque(char* ruta_tag,int iterador);
 bool bloque_en_uso_por_otro_tag(int bloque_fisico);
 
+bool bloque_fisico_en_uso(char* ruta_bloque_fisico);
 
-int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,int query_id,char* ruta_archivo_files,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos);
+
+int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,int query_id);
 
 #endif

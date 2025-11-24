@@ -437,7 +437,13 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         eliminar_paquete(paquete_con_file_a_enviar);
 
-        log_info(logger, "## Query %d: - Instrucción realizada: DELETE", query->id_query);
+        if(respuesta_storage(conexion_storage, query) == 1)
+        {
+            
+            log_info(logger, "## Query %d: - Instrucción realizada: DELETE", query->id_query);
+            query->pc_query += 1;
+        }
+
 
         break;
     }

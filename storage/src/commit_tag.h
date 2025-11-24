@@ -21,12 +21,9 @@
 #include <utils_storage.h>
 #include <manejo_bloques_logicos.h>
 #include <commons/crypto.h>
+#include <funciones_auxiliares_bloques.h>
 
 int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_acceso_bloque_entero,char* punto_montaje_fs);
-int cantidad_bloques_necesarios(int tamanio);
-int obtener_bloque_fisico_por_tag(char* ruta_metadata,int iterador);
 void reemplazar_bloque_fisico_en_config(t_config* cfg, int index, int bloque_existente);
-
-char* formatear_block(char* numero);
 
 #endif

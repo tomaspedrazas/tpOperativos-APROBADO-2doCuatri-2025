@@ -464,6 +464,16 @@ void* manejar_worker(void *arg) {
 
                         break;
 
+                    case 11:
+
+                        resultado_operacion_commit = OK_OPERACION;
+
+                        send(socket_worker,&resultado_operacion_commit,sizeof(op_code),0);
+
+                        break;
+
+
+
                     default:
 
                         break;
@@ -555,7 +565,7 @@ void* manejar_worker(void *arg) {
 
                 recibir_operacion_delete(&nombre_file_a_eliminar,&nombre_tag_a_eliminar,&query_id,socket_worker);
 
-                int operacion_delete = eliminar_file_tag(nombre_file_a_eliminar,nombre_tag_a_eliminar,query_id,ruta_archivo_files,ruta_archivo_bloques_fisicos,ruta_archivo_bitmap,cantidad_bloques);
+                int operacion_delete = eliminar_file_tag(nombre_file_a_eliminar,nombre_tag_a_eliminar,query_id);
 
                 switch(operacion_delete)
                 {
@@ -578,6 +588,16 @@ void* manejar_worker(void *arg) {
                     send(socket_worker,&resultado_operacion_delete,sizeof(op_code),0);
 
                     break;
+
+                    case 4:
+
+                    resultado_operacion_delete = ERROR_AL_ABRIR_METADATA_CONFIG_FILE_TAG;
+
+                    send(socket_worker,&resultado_operacion_delete,sizeof(op_code),0);
+
+                    break;
+
+
 
                     case 15:
 

@@ -46,6 +46,17 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     }
 
+    if(string_to_estado_tag(config_get_string_value(metadata_tag,"ESTADO")) == COMMITED)
+    {
+
+        log_warning(logger,"El FILE:TAG %s:%s ya se encuentra COMMITEADO",nombre_archivo,nombre_tag);
+        
+
+        return 11;
+
+
+    }
+
     log_info(logger,"La ruta del punto montaje es %s",punto_montaje_fs);
 
     char* ruta_blocks_hash_index = string_duplicate(punto_montaje_fs);
@@ -156,6 +167,8 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
                 config_set_value(metadata_tag,"BLOCKS",blocks_a_actualizar);
                 config_save(metadata_tag);
+
+                log_info(logger,"##<%d> - <%s>:<%s> Bloque Lógico <%d> se reasigna de <%d> a <%d>",id_query,nombre_archivo,nombre_tag,iterador,atoi(bloques_fisicos_asociados[0]),numero_bloque_fisico_a_asociar_a_file_tag);
                 
                 }
 
@@ -242,7 +255,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
                 if(i !=  string_array_size(bloques_fisicos_asociados) - 1)
                 {
 
-                    string_append(&blocks_a_actualizar,bloque_fisico_a_asociar);
+                    string_append(&blocks_a_actualizar,string_itoa(numero_bloque_fisico_a_asociar_a_file_tag));
                     string_append(&blocks_a_actualizar,",");
 
                 }
@@ -250,9 +263,11 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
                 if (i ==  string_array_size(bloques_fisicos_asociados) - 1)
                 {
 
-                    string_append(&blocks_a_actualizar,bloque_fisico_a_asociar);
+                    string_append(&blocks_a_actualizar,string_itoa(numero_bloque_fisico_a_asociar_a_file_tag));
 
                 }
+
+                log_info(logger,"##<%d> - <%s>:<%s> Bloque Lógico <%d> se reasigna de <%d> a <%d>",id_query,nombre_archivo,nombre_tag,i,atoi(bloque_fisico_a_liberar),numero_bloque_fisico_a_asociar_a_file_tag);
 
             }
 
@@ -324,44 +339,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 }
 
 
-int cantidad_bloques_necesarios(int tamanio){
 
-    if (tamanio <= 0) return 0;
-
-    int cantidad_bloques = tamanio / block_size;
-
-    log_info(logger,"La cantidad de bloques logicos del FILE:TAG a commitear es: %d",cantidad_bloques);
-
-    return cantidad_bloques;
-
-}
-
-int obtener_bloque_fisico_por_tag(char* ruta_metadata,int iterador){
-
-    t_config* config = config_create(ruta_metadata);
-    
-
-    if (!config) {
-        log_error(logger, "Error leyendo metadata.config para TAG en ruta para <%s>",ruta_metadata);
-        return -1;
-    }
-
-    char** bloques = config_get_array_value(config, "BLOCKS");
-    if (!bloques) {
-        config_destroy(config);
-        return -1;
-    }
-
-    int bloque_fisico = -1;
-
-    if (bloques[iterador] != NULL){
-        bloque_fisico = atoi(bloques[iterador]);
-    }
-
-    config_destroy(config);
-    return bloque_fisico;
-    
-}
 
 
 
@@ -410,18 +388,4 @@ void reemplazar_bloque_fisico_en_config(t_config* cfg, int index, int bloque_exi
 
     config_set_value(cfg, "BLOCKS", buffer);
     free(buffer);
-}
-
-char* formatear_block(char* numero) {
-    // Convertimos a entero para validar y formatear
-    int n = atoi(numero);
-
-    // Reservamos memoria para "block" + 4 dígitos + '\0' = 10 chars
-    char* resultado = malloc(10);
-    if (!resultado) return NULL;
-
-    // Formateamos con ceros a la izquierda
-    sprintf(resultado, "block%04d", n);
-
-    return resultado; // IMPORTANTE: liberar con free() luego
 }

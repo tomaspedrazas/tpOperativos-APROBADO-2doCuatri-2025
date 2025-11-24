@@ -125,7 +125,7 @@ t_tag_metadata* leer_metadata_tag_v2(char* ruta_metadata){
         file_tag->tamanio = config_get_int_value(config_a_leer,"TAMANIO");
         file_tag->bloques_fisicos_asociados = config_get_array_value(config_a_leer,"BLOCKS");
         
-        const char* estado = config_get_string_value(config_a_leer,"ESTADO");
+        char* estado = config_get_string_value(config_a_leer,"ESTADO");
 
         file_tag->estado = string_to_estado_tag(estado);
 

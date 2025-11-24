@@ -95,23 +95,8 @@ int eliminar_tag(const char* nombre_archivo, const char* nombre_tag, int id_quer
 */
 
 
-void eliminar_hard_link_bloque(char* ruta_tag,int iterador){
 
-    // A DESAROLLAR
-
-    return;
-
-}
-
-bool bloque_en_uso_por_otro_tag(int bloque_fisico){
-
-    // A DESAROLLAR
-
-    return false;
-
-}
-
-int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,int query_id,char* ruta_archivo_files,char* ruta_bloques_fisicos,char* ruta_bitmap,int cantidad_bloques_fisicos)
+int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,int query_id)
 {
     // Construcción de rutas base
     char* ruta_file_a_eliminar = string_duplicate(ruta_archivo_files);
@@ -139,69 +124,101 @@ int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,i
     char* ruta_logical_blocks = string_duplicate(ruta_tag_a_eliminar);
     string_append(&ruta_logical_blocks, "/logical_blocks");
 
-    pthread_mutex_lock(&mutex_filesystem);
-    DIR* dir = opendir(ruta_logical_blocks);
-    if (!dir) {
-        log_error(logger, "No se pudo abrir el directorio logical_blocks en %s", ruta_logical_blocks);
-        free(ruta_file_a_eliminar);
-        free(ruta_tag_a_eliminar);
-        free(ruta_logical_blocks);
-        return 3;
+    char* ruta_metadata_tag = string_duplicate((ruta_tag_a_eliminar));
+    string_append(&ruta_metadata_tag,"/metadata.config");
+
+    t_config* config_metadata = config_create(ruta_metadata_tag);
+
+    if(config_metadata == NULL){
+
+    log_error(logger,"No se pudo abrir el metadata.config del FILE:TAG en la ruta %s",ruta_metadata_tag);
+    return 4;
+
     }
 
-    struct dirent* entry;
-    while ((entry = readdir(dir)) != NULL) {
-        if (entry->d_type == DT_REG) {  // solo archivos
-            char ruta_bloque_logico[PATH_MAX];
-            snprintf(ruta_bloque_logico, sizeof(ruta_bloque_logico), "%s/%s", ruta_logical_blocks, entry->d_name);
+    char** bloques_fisicos_asociados = config_get_array_value(config_metadata,"BLOCKS");
 
-            // Convertir nombre de archivo a número de bloque
-            int numero_bloque_fisico = atoi(entry->d_name);
+    for(int i = 0;i < string_array_size(bloques_fisicos_asociados);i++){
 
-            // Verificamos si el bloque físico existe
-            char ruta_bloque_fisico[PATH_MAX];
-            snprintf(ruta_bloque_fisico, sizeof(ruta_bloque_fisico), "%s/block%04d.dat", ruta_bloques_fisicos, numero_bloque_fisico);
+        char* bloque_fisico_asociado = bloques_fisicos_asociados[i];
 
-            struct stat st;
-            if (stat(ruta_bloque_fisico, &st) == -1) {
-                log_warning(logger, "Bloque físico %s no encontrado, se omite.", ruta_bloque_fisico);
-                continue;
-            }
+        char* ruta_bloque_fisico = string_duplicate(ruta_archivo_bloques_fisicos);
+        string_append(&ruta_bloque_fisico,"/");
+        string_append(&ruta_bloque_fisico,formatear_block(bloque_fisico_asociado));
+        string_append(&ruta_bloque_fisico,".dat");
 
-            // Eliminamos el bloque lógico (unlink del hardlink)
-            if (unlink(ruta_bloque_logico) == 0) {
-                log_info(logger, "Eliminado bloque lógico: %s", ruta_bloque_logico);
-            } else {
-                log_warning(logger, "No se pudo eliminar el bloque lógico %s", ruta_bloque_logico);
-            }
+        char* ruta_bloque_logico = string_duplicate(ruta_logical_blocks);
+        string_append(&ruta_bloque_logico,"/");
+        string_append(&ruta_bloque_logico,nombre_bloque_logico(i));
 
-            log_info(logger,"El numero de bloque fisico a liberar es %d donde el bloque logico que lo esta referenciado que se esta eliminando es %s",numero_bloque_fisico,ruta_bloque_logico);
+        //Borro los hard_link hacia los bloques fisicos asi decremento el contador
 
-            // Si el bloque físico ya no está referenciado, lo marcamos libre
-            if (!bloque_fisico_esta_referenciado(ruta_archivo_files, numero_bloque_fisico) && numero_bloque_fisico != 0) {
-                marcar_bloque_libre(ruta_bitmap, numero_bloque_fisico, cantidad_bloques_fisicos);
+        eliminar_hard_link(ruta_bloque_logico);
 
-                log_info(logger, "##<%d> - Bloque Físico Liberado - Número de Bloque: <%d>",query_id,numero_bloque_fisico);
-            }
+        log_info(logger,"Se elimino el hard_link del bloque logico %d que esta asociado",i);
+
+        //Chequeo si es el bloque fisico ya no tiene hard_link asociados, en caso que no tenga lo marco libre en el bitmap
+
+        if (bloque_fisico_en_uso(ruta_bloque_fisico) == false)
+        {
+            pthread_mutex_lock(&mutex_bitmap);
+            marcar_bloque_libre(ruta_archivo_bitmap,atoi(bloque_fisico_asociado),cantidad_bloques);
+            pthread_mutex_unlock(&mutex_bitmap);
+
+            log_info(logger,"##<%d> - Bloque Físico Liberado - Número de Bloque: <%d>",query_id,atoi(bloque_fisico_asociado));
+
         }
+        
+
+         free(bloque_fisico_asociado);
+         free(ruta_bloque_fisico);
+         free(ruta_bloque_logico);
+
     }
 
-    closedir(dir);
 
-    // Finalmente eliminamos el directorio del Tag completo
-    char comando[PATH_MAX];
-    snprintf(comando, sizeof(comando), "rm -rf %s", ruta_tag_a_eliminar);
-    system(comando);
-    pthread_mutex_unlock(&mutex_filesystem);
+     char comando[PATH_MAX];
+     snprintf(comando, sizeof(comando), "rm -rf %s", ruta_tag_a_eliminar);
 
-    log_info(logger,"##<%d> - Tag Eliminado <%s>:<%s>",query_id,nombre_file_a_eliminar,nombre_tag_a_eliminar);
+     pthread_mutex_lock(&mutex_filesystem);
+     system(comando);
+     pthread_mutex_unlock(&mutex_filesystem);
 
-    free(ruta_file_a_eliminar);
-    free(ruta_tag_a_eliminar);
-    free(ruta_logical_blocks);
+     log_info(logger,"##<%d> - Tag Eliminado <%s>:<%s>",query_id,nombre_file_a_eliminar,nombre_tag_a_eliminar);
+
+     config_destroy(config_metadata);
+
+     free(ruta_file_a_eliminar);
+     free(ruta_tag_a_eliminar);
+     free(ruta_logical_blocks);
 
     return 15;
 }
 
 
+bool bloque_fisico_en_uso(char* ruta_bloque_fisico){
+
+struct stat st;
+
+    if (stat(ruta_bloque_fisico, &st) == -1)
+    {
+
+    log_error(logger, "Error haciendo stat al bloque físico %s", ruta_bloque_fisico);
+    }
+
+    if (st.st_nlink < 2)
+    {
+
+    return false;
+
+    }
+
+    else
+    {
+
+    return true;
+
+    }
+
+ }
 
