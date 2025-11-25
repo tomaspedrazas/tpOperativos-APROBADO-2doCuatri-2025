@@ -536,6 +536,16 @@ void* manejar_worker(void *arg) {
 
                     break;
 
+                    case 5:
+
+                    resultado_operacion_read = LECTURA_POR_FUERA_FILE_TAG;
+
+                    send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
+
+                    break;
+
+
+
                     case 16:
 
                     t_paquete* paquete_read = crear_paquete(READ_COMPLETADO);

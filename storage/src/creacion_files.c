@@ -360,6 +360,8 @@ bool existe_directorio(const char* ruta) {
     return (stat(ruta, &st) == 0 && S_ISDIR(st.st_mode));
 }
 
+
+
 void crear_directorio_si_no_existe(const char* ruta) {
     struct stat st = {0};
     if (stat(ruta, &st) == -1) {
@@ -484,10 +486,6 @@ int obtener_numero_bloque_fisico(const char* ruta_bloque_logico, const char* rut
     return numero_bloque_fisico;
 }
 
-bool existe_archivo(char* ruta) {
-    struct stat st;
-    return (stat(ruta, &st) == 0 && S_ISREG(st.st_mode));
-}
 
 
 

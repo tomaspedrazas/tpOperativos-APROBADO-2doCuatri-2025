@@ -13,3 +13,8 @@ char* formatear_block(char* numero) {
 
     return resultado; // IMPORTANTE: liberar con free() luego
 }
+
+bool existe_archivo(char* ruta) {
+    struct stat st;
+    return (stat(ruta, &st) == 0 && S_ISREG(st.st_mode));
+}

@@ -38,6 +38,18 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
     log_info(logger,"Se debe retornar el contenido del bloque logico %d que se buscara en la ruta %s",numero_bloque_logico,ruta_a_leer_bloque_logico);
 
+    usleep(retardo_acceso_bloque_entero * 100);
+    if(!existe_archivo(ruta_a_leer_bloque_logico))
+    {
+
+        log_error(logger,"Lectura fuera de tamanio de FILE:TAG");
+
+        return 5;
+
+    }
+
+
+
     pthread_mutex_lock(&mutex_filesystem);
     *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
     pthread_mutex_unlock(&mutex_filesystem);

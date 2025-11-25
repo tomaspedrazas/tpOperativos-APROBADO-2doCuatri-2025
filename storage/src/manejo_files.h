@@ -23,6 +23,7 @@
 #include <creacion_files.h>
 #include <manejo_bloques_logicos.h>
 #include <utils_storage.h>
+#include <funciones_auxiliares_bloques.h>
 
 
 

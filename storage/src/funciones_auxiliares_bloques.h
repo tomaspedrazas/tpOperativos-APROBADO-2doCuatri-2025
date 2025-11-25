@@ -16,4 +16,6 @@
 
 char* formatear_block(char* numero);
 
+bool existe_archivo(char* ruta);
+
 #endif

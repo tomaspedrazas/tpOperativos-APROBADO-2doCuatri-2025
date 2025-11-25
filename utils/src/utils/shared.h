@@ -54,7 +54,8 @@ typedef enum {
     TAMANIO_BLOQUE_INSUFICIENTE = 28, // EL tamanio del bloque es mas chico que el contenido a escribir
     ERROR_AL_ABRIR_METADATA_CONFIG_FILE_TAG = 29, //No se pudo abrir el METADATA.config del FILE:TAG
     FINALIZACION_QUERY_ERROR = 30, //una query finaliza con error
-    FINALIZACION_QUERY_DESALOJADA = 31 //el worker envia query desalojada al master
+    FINALIZACION_QUERY_DESALOJADA = 31, //el worker envia query desalojada al master
+    LECTURA_POR_FUERA_FILE_TAG = 32 //Se quiere leer un bloque logico que no existe en el FILE:TAG
 }op_code;
 
 typedef enum{
