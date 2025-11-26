@@ -17,7 +17,8 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
         log_error(logger,"No existe el directorio del file enviado %s",ruta_file_a_leer);
 
-        
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
 
         return 2;
 
@@ -26,6 +27,11 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
     if(!existe_directorio(ruta_tag_a_leer)){
 
         log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_a_leer);
+
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
+
+
         return 3;
         
     }
@@ -45,6 +51,10 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
     {
 
         log_error(logger,"Lectura fuera de tamanio de FILE:TAG");
+
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
+        free(ruta_a_leer_bloque_logico);
 
         return 5;
 

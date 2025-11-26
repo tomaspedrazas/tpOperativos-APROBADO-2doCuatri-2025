@@ -36,7 +36,7 @@ void marcar_bloque_ocupado(const char* ruta_bitmap, int bloque_num,int cantidad_
     munmap(bitmap_mem, tamanio_bytes);
     fclose(archivo);
 
-    printf("Bloque %d marcado como OCUPADO (1)\n", bloque_num);
+    // printf("Bloque %d marcado como OCUPADO (1)\n", bloque_num);
 }
 
 
@@ -116,5 +116,5 @@ void marcar_bloque_libre(const char* ruta_bitmap, int bloque_num, int cantidad_b
     munmap(bitmap_mem, tamanio_bytes);
     fclose(archivo);
 
-    printf("Bloque %d marcado como LIBRE (0)\n", bloque_num);
+    // printf("Bloque %d marcado como LIBRE (0)\n", bloque_num);
 }

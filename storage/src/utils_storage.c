@@ -524,6 +524,8 @@ void* manejar_worker(void *arg) {
                     
                     send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
 
+
+
                     break;
 
                     case 3:
@@ -541,8 +543,6 @@ void* manejar_worker(void *arg) {
                     send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
 
                     break;
-
-
 
                     case 16:
 

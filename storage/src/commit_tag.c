@@ -8,6 +8,9 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     if (!existe_directorio(ruta_file_a_commitear)) {
         log_error(logger, "##<%d> - No existe el FILE <%s>", id_query, nombre_archivo);
+
+        free(ruta_file_a_commitear);
+
         return 2;
     }
 
@@ -18,6 +21,10 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     if (!existe_directorio(ruta_tag)) {
         log_error(logger, "##<%d> - No existe <%s>:<%s>", id_query, nombre_archivo, nombre_tag);
+
+        free(ruta_file_a_commitear);
+        free(ruta_tag);
+
         return 3;
     }
 
@@ -44,6 +51,10 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
     {
         log_error(logger,"No se pudo abrir el config de %s:%s",nombre_archivo,nombre_tag);
 
+        free(ruta_file_a_commitear);
+        free(ruta_tag);
+        free(metadata_tag);
+
     }
 
     if(string_to_estado_tag(config_get_string_value(metadata_tag,"ESTADO")) == COMMITED)
@@ -51,7 +62,9 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
         log_warning(logger,"El FILE:TAG %s:%s ya se encuentra COMMITEADO",nombre_archivo,nombre_tag);
         
-
+        free(ruta_file_a_commitear);
+        free(ruta_tag);
+        free(metadata_tag);
         return 11;
 
 
@@ -365,6 +378,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     log_info(logger,"##<%d> - Commit de File:Tag <%s>:<%s>",id_query,nombre_archivo,nombre_tag);
 
+    free(ruta_file_a_commitear);
     free(ruta_tag);
     free(ruta_metadata);
 
