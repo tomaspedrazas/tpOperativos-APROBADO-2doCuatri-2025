@@ -106,7 +106,6 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         char *direccion_base = string_duplicate(instruccion->valor2);
         
-    
         char *valor_a_escribir = string_duplicate(instruccion->valor3);
 
         log_info(logger,"Se recibio la instruccion WRITE relacionada al FILE:TAG %s:%s,escribiendo en la direccion base %s el valor %s",archivo_a_escribir,tag_a_escribir,direccion_base,valor_a_escribir);
@@ -141,6 +140,8 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         // 2) Dirección física real del frame donde escribir
         void* direccion_fisica = frame_address(pag->frame_asignado);
+
+        log_info(logger, "Query %d: Acción: ESCRIBIR - Dirección Física: %p - Valor: %s", query->id_query, direccion_fisica, valor_a_escribir);
 
         // 3) Escritura real en memoria interna
         memcpy((char*)direccion_fisica + offset,
@@ -196,6 +197,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         log_info(logger,"La pagina inicial es %d,la pagina final a buscar es %d y el offset es %d",pagina_inicial,pagina_final,offset_inicial);
 
         int leido = 0;
+        void* direccion_fisica_inicial;
 
         char* buffer = malloc(bytes_a_leer + 1); //+1 para el \0 al final
         buffer[bytes_a_leer] = '\0'; //null termination
@@ -213,6 +215,10 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
             // 2) Dirección física real del frame donde leer
             void* direccion_fisica = frame_address(pag->frame_asignado);
+            
+            if(num_pag == pagina_inicial){//lo hago para copiarme la primer direccion fisica y poder hacer el log obligatorio
+                direccion_fisica_inicial = frame_address(pag->frame_asignado);
+            }
 
             // 3) Lectura real en memoria interna
             memcpy(buffer + leido,
@@ -229,8 +235,11 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             leido += leer_ahora;
         }
 
-        log_info(logger, "## Query %d: - READ - Datos leídos: %s", query->id_query, buffer);
+        log_info(logger, "Query %d: Acción: LEER - Dirección Física: %p - Valor: %s", query->id_query, direccion_fisica_inicial, buffer);
+        
+        log_info(logger, "“## Query %d: - Instrucción realizada: READ", query->id_query);
         query->pc_query += 1;
+
         free(buffer);
         free(parametro1);
         free(direccion_base);
@@ -291,6 +300,8 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         log_info(logger, "Se recibio la instruccion: COMMIT, el archivo: %s, y tag: %s", archivo_a_commitear, tag);
 
+        realizar_flush(query, archivo_a_commitear, tag);
+
         int len_archivo_a_commitear = strlen(archivo_a_commitear);
 
         t_paquete* paquete_con_file_a_enviar = crear_paquete(COMMIT_FILE);
@@ -330,90 +341,15 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         log_info(logger, "## FLUSH solicitado para FILE:TAG %s:%s", nombre_file, nombre_tag);
 
-    // 1) Buscar la estructura del File:Tag dentro de la query
-    t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
-    t_file_tag_gestion* ft = obtener_o_crear_file_tag(tabla_q, nombre_file, nombre_tag);
+        realizar_flush(query, nombre_file, nombre_tag);
 
-    // 2) Iterar todas las páginas lógicas del File:Tag
-    for (int i = 0; i < list_size(ft->paginas); i++) {
-
-        t_pagina* pag = list_get(ft->paginas, i);
-
-        // Si no está cargada en memoria, no hay nada para flushear
-        if (!pag->bit_presencia || pag->frame_asignado < 0)
-            continue;
-
-        t_frame* frame = &tabla_frames[pag->frame_asignado];
-
-        // Si no está modificada, no debemos enviarla
-        if (!frame->bit_modificado)
-            continue;
-
-        log_info(logger,
-            "FLUSH: Página lógica %d modificada → enviando a Storage",
-            pag->numero_pagina);
-
-        // 3) Obtener datos crudos de la memoria interna
-        void* direccion_fisica = frame_address(pag->frame_asignado);
-
-        // 4) Crear paquete de solicitud de escritura al Storage
-        t_paquete* paquete = crear_paquete(WRITE_FILE);
-
-        int len_file = strlen(nombre_file) + 1;
-        int len_tag = strlen(nombre_tag) + 1;
-
-        agregar_a_paquete(paquete, &len_file, sizeof(int));
-        agregar_a_paquete(paquete, nombre_file, len_file);
-
-        agregar_a_paquete(paquete, &len_tag, sizeof(int));
-        agregar_a_paquete(paquete, nombre_tag, len_tag);
-
-        agregar_a_paquete(paquete, &(pag->numero_pagina), sizeof(int));
-
-        log_info(logger,"El numero de pagina agregado al paquete de WRITE para mandar a STORAGE es %d y el tamanio del dato en el paquete es %zu",pag->numero_pagina,sizeof(int));
-
-        agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
-
-        // Contenido del bloque lógico completo
-        agregar_a_paquete(paquete, direccion_fisica, tam_pagina);
-
-        agregar_a_paquete(paquete,&query->id_query,sizeof(int));
-
-        enviar_paquete(paquete, conexion_storage);
-        eliminar_paquete(paquete);
-
-
-        if(respuesta_storage(conexion_storage, query) == 1){
-
-            log_info(logger,"FLUSH OK: Storage confirmó escritura de página %d",pag->numero_pagina);
-        }
-
-        else
-        {
-        
-            finalizo = true;
-
-        }
-        
-
-         // 6) Una vez persistida, marco la página como no modificada
-        frame->bit_modificado = false;
-
-    }
-
-        if (finalizo == false)
-        {
-             query->pc_query += 1;
+        if (finalizo == false){
+            query->pc_query += 1;
             log_info(logger, "## Query %d: - Instrucción realizada: FLUSH", query->id_query);
-
         }
         
         string_array_destroy(file_tag);
-
         free(parametro1);
-
-       
-
 
 
         break;
@@ -810,4 +746,69 @@ bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storag
     */
 
 
+void realizar_flush(t_query *query, char* nombre_file,char* nombre_tag){
+    
+    // 1) Buscar la estructura del File:Tag dentro de la query
+    t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
+    t_file_tag_gestion* ft = obtener_o_crear_file_tag(tabla_q, nombre_file, nombre_tag);
 
+    // 2) Iterar todas las páginas lógicas del File:Tag
+    for (int i = 0; i < list_size(ft->paginas); i++) {
+
+        t_pagina* pag = list_get(ft->paginas, i);
+
+        // Si no está cargada en memoria, no hay nada para flushear
+        if (!pag->bit_presencia || pag->frame_asignado < 0)
+            continue;
+
+        t_frame* frame = &tabla_frames[pag->frame_asignado];
+
+        // Si no está modificada, no debemos enviarla
+        if (!frame->bit_modificado)
+            continue;
+
+        log_info(logger,
+            "FLUSH: Página lógica %d modificada → enviando a Storage",
+            pag->numero_pagina);
+
+        // 3) Obtener datos crudos de la memoria interna
+        void* direccion_fisica = frame_address(pag->frame_asignado);
+
+        // 4) Crear paquete de solicitud de escritura al Storage
+        t_paquete* paquete = crear_paquete(WRITE_FILE);
+
+        int len_file = strlen(nombre_file) + 1;
+        int len_tag = strlen(nombre_tag) + 1;
+
+        agregar_a_paquete(paquete, &len_file, sizeof(int));
+        agregar_a_paquete(paquete, nombre_file, len_file);
+
+        agregar_a_paquete(paquete, &len_tag, sizeof(int));
+        agregar_a_paquete(paquete, nombre_tag, len_tag);
+
+        agregar_a_paquete(paquete, &(pag->numero_pagina), sizeof(int));
+
+        log_info(logger,"El numero de pagina agregado al paquete de WRITE para mandar a STORAGE es %d y el tamanio del dato en el paquete es %zu",pag->numero_pagina,sizeof(int));
+
+        agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
+
+        // Contenido del bloque lógico completo
+        agregar_a_paquete(paquete, direccion_fisica, tam_pagina);
+
+        agregar_a_paquete(paquete,&query->id_query,sizeof(int));
+
+        enviar_paquete(paquete, conexion_storage);
+        eliminar_paquete(paquete);
+
+        if(respuesta_storage(conexion_storage, query) == 1){
+            log_info(logger,"FLUSH OK: Storage confirmó escritura de la página %d",pag->numero_pagina);
+        }else{
+            finalizo = true;
+        }
+
+         // 6) Una vez persistida, marco la página como no modificada
+        frame->bit_modificado = false;
+    }
+    log_info(logger, "Se realizó una actualización de la memoria interna al Storage");
+
+}

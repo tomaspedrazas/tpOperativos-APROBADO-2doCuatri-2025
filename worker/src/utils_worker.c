@@ -307,6 +307,10 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
     size_t len = 0;
     ssize_t read;
 
+    for(int i=0; i<query->pc_query; i++){   //esto mueve el puntero en caso de q el pc != 0 y solo lee pero no hace nada
+        getline(&linea, &len, archivo);
+    }
+
     while ((read = getline(&linea, &len, archivo)) != -1 && finalizo == 0) {
         if (read > 0 && linea[read - 1] == '\n') {
             linea[read - 1] = '\0';
@@ -318,7 +322,15 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         //verificacion de solicitud de desalojo
         op_code op_desalojo_master = recibir_desalojo_master(conexion_master);
         if(op_desalojo_master == DESALOJAR_QUERY){
-            //TODO, hacer flush(llamar a la funcion)
+            
+            t_instruccion* instruccion = generar_instruccion(linea);
+            char* parametro1 = string_duplicate(instruccion->valor1);
+            char** file_tag = string_split(parametro1,":");
+            char* nombre_tag = string_array_pop(file_tag);
+            char* nombre_file = string_array_pop(file_tag);
+    
+            realizar_flush(query, nombre_file, nombre_tag);
+            
             log_info(logger, "## Query <%d>: Desalojada por pedido del Master", query->id_query);
             t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_DESALOJADA);
             agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));
@@ -326,6 +338,11 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
             enviar_paquete(paquete_query_desalojada, conexion_master);
             eliminar_paquete(paquete_query_desalojada);
             finalizo=1;
+
+            string_array_destroy(file_tag);
+            free(parametro1);
+            free(nombre_tag);
+            free(nombre_file);
         }
     }
 
