@@ -24,6 +24,7 @@ typedef struct
     bool ocupado;
     int pc;
     int identificador;
+    t_query* query_actual;
 } worker;
 
 typedef struct {
@@ -41,6 +42,11 @@ extern char* algoritmo_planificacion;
 extern char* tiempo_aging;
 extern int servidor_master;
 
+// Variables globales de trackeo para algoritmo de prioridad
+extern pthread_mutex_t exec_tracking_mutex;
+extern int menor_prioridad_en_ejecucion;  // -1 si no hay queries ejecutándose
+extern int worker_con_menor_prioridad;    // índice del worker con menor prioridad
+
 void conexiones_master();
 void* aceptar_conexiones_master(void* arg);
 void* manejar_query_control(void *arg);
@@ -49,9 +55,13 @@ void registrar_worker(int socket_cliente);
 int recibir_identificador(int socket_cliente);
 t_query* recibir_query_del_control(int socket_cliente);
 void enviar_query_a_worker(int worker_index, t_query* query);
+void enviar_paquete_query(int worker_index, t_query *query);
 int encontrar_worker_disponible();
-void procesar_queries_pendientes();
 void agregar_query_a_cola(t_query *query);
 void recibir_reenviar_mensajes(int socket_worker);
+void liberar_worker(int worker_index);
+void marcar_worker_como_desocupado(int worker_index);
+void buscar_query_menor_prioridad();
+void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_index);
 
 #endif

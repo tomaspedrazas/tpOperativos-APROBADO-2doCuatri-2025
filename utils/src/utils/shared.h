@@ -69,6 +69,7 @@ typedef struct {
     int pc_query;
     int longitud_path;
     char* path_query;
+    uint32_t prioridad;
     estado_query estado;
 }t_query;
 

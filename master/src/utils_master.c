@@ -7,9 +7,14 @@ pthread_mutex_t worker_mutex = PTHREAD_MUTEX_INITIALIZER;
 worker array_workers[MAX_WORKERS];
 int cantidad_workers = 0;
 cola_queries_t cola_queries = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
+//queries_en_ejecucion_t queries_en_ejecucion = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER, -1};
 workers_desocupados_t workers_desocupados = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
 sem_t semaforo_queries; // Semáforo para bloquear cuando no hay queries
-sem_t semaforo_workers_desocupados; // Semáforo para bloquear cuando no hay workers disponibles
+sem_t semaforo_workers_desocupados; // Semáforo para bloquear cuando no hay workers 
+
+pthread_mutex_t exec_tracking_mutex = PTHREAD_MUTEX_INITIALIZER;
+int menor_prioridad_en_ejecucion = -1;
+int worker_con_menor_prioridad = -1;
 
 int contador_querys = 0;
 
@@ -105,14 +110,39 @@ void* manejar_query_control(void *arg)
         close(socket_cliente);
         break;
     }
+    return NULL;
 }
 
 void *manejar_worker(void *arg)
 {
     int socket_cliente = (int)(intptr_t)arg;
+    
     while(true){
-        procesar_queries_pendientes();
+        // Esperar mensajes del worker
+        op_code cod_op = recibir_codigo_operacion(socket_cliente);
+        
+        switch(cod_op) {
+            case FINALIZACION_QUERY_OK:
+                // TODO
+                // Terminó la ejecución de la query
+                // Encontrar índice del worker, liberar_worker(), etc.
+                break;
+            
+            case READ_COMPLETADO:
+                // Reenviar al query control
+            case OK_OPERACION:
+                // Reenviar al query control
+                recibir_reenviar_mensajes(socket_cliente);
+                break;
+            
+            // Otros casos...
+            
+            default:
+                log_error(logger, "Código de operación desconocido del worker: %d", cod_op);
+                break;
+        }
     }
+    
     return NULL;
 }
 
@@ -126,15 +156,15 @@ void registrar_worker(int socket_cliente)
             .socket = socket_cliente,
             .ocupado = false,
             .pc = 0,
+            .query_actual = NULL,
             .identificador = identificador};
-        cantidad_workers++;
 
+        int worker_index = cantidad_workers;
+        cantidad_workers++;
         pthread_mutex_unlock(&worker_mutex);
-        pthread_mutex_lock(&workers_desocupados.mutex);
-        workers_desocupados.workers_desocupados[workers_desocupados.count] = &array_workers[cantidad_workers - 1];
-        workers_desocupados.count++;
-        pthread_mutex_unlock(&workers_desocupados.mutex);
-        sem_post(&semaforo_workers_desocupados);
+        
+        marcar_worker_como_desocupado(worker_index);
+
     }
     else
     {
@@ -171,10 +201,16 @@ t_query *recibir_query_del_control(int socket_cliente)
     size_t buffer_size;
     recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
 
-    // Recibir el path
-    //char *path = malloc(buffer_size);
-    query_recibida->path_query = malloc(buffer_size);
-    recv(socket_cliente, query_recibida->path_query, buffer_size, MSG_WAITALL);
+    // Recibir el buffer
+    void* buffer = malloc(buffer_size);
+    recv(socket_cliente, buffer, buffer_size, MSG_WAITALL);
+
+    // Deserializar el path
+    size_t offset = 0;
+    size_t tamanio_path = strlen((char*)buffer) + 1;
+    query_recibida->path_query = malloc(tamanio_path);
+    memcpy(query_recibida->path_query, buffer + offset, tamanio_path);
+    offset += tamanio_path;
 
     if (query_recibida->path_query == NULL)
     {
@@ -182,13 +218,23 @@ t_query *recibir_query_del_control(int socket_cliente)
         return 0;
     }else{
         log_info(logger, "Se recibió el path del query: %s", query_recibida->path_query);
+
+    // Deserializar la prioridad
+    uint32_t prioridad;
+    memcpy(&prioridad, buffer + offset, sizeof(uint32_t));
+    log_info(logger, "Se recibió la prioridad del query: %d", prioridad);
+
+    free(buffer);
         
         //TODO
         query_recibida->id_query = contador_querys + 1;
         contador_querys++;
         
         query_recibida->pc_query = 0;
+
         query_recibida->longitud_path = strlen(query_recibida->path_query);
+
+        query_recibida->prioridad = prioridad;
 
         query_recibida->estado = READY;
 
@@ -196,6 +242,8 @@ t_query *recibir_query_del_control(int socket_cliente)
     }
 }
 
+/*
+Esto ya lo hacen los planificadores
 void procesar_queries_pendientes() {
     // Esperar hasta que haya queries pendientes
     sem_wait(&semaforo_queries);
@@ -231,7 +279,7 @@ void procesar_queries_pendientes() {
     }
     
     pthread_mutex_unlock(&cola_queries.mutex);
-}
+}*/
 
 // Busca un worker disponible y lo marca como ocupado
 int encontrar_worker_disponible()
@@ -259,24 +307,35 @@ int encontrar_worker_disponible()
     return worker_disp - array_workers;
 }
 
-void enviar_query_a_worker(int worker_index, t_query *query) {
-
+// Función auxiliar que prepara y envía el paquete de query al worker
+void enviar_paquete_query(int worker_index, t_query *query) {
     t_paquete *paquete = crear_paquete(ENVIAR_QUERY_MASTER_WORKER);
 
-    // Armar el paquete
     int tamanio_path = query->longitud_path;
     agregar_a_paquete(paquete, &query->id_query, sizeof(int));
     agregar_a_paquete(paquete, &query->pc_query, sizeof(int));
     agregar_a_paquete(paquete, &tamanio_path, sizeof(int));
     agregar_a_paquete(paquete, query->path_query, tamanio_path);
 
+    enviar_paquete(paquete, array_workers[worker_index].socket);
+    eliminar_paquete(paquete);
+}
+
+void enviar_query_a_worker(int worker_index, t_query *query) {
     // Cambiar el estado de la query
     query->estado = EXEC;
 
+    // Asociar la query al worker en el struct de workers
+    pthread_mutex_lock(&worker_mutex);
+    array_workers[worker_index].query_actual = query;
+    pthread_mutex_unlock(&worker_mutex);
+
+    // Actualizar tracking de menor prioridad
+    actualizar_menor_prioridad_en_ejecucion(query, worker_index);
+
     // Enviar el paquete al worker
-    enviar_paquete(paquete, array_workers[worker_index].socket);
+    enviar_paquete_query(worker_index, query);
     recibir_reenviar_mensajes(array_workers[worker_index].socket);
-    eliminar_paquete(paquete);
 
     log_info(logger, "Se envió el query N°%d al Worker %d", query->id_query, array_workers[worker_index].identificador);
 }
@@ -312,4 +371,80 @@ void agregar_query_a_cola(t_query *query) {
 
 void recibir_reenviar_mensajes(int socket_worker){
     // Esta función recibe las lecturas del worker y las reenvía al query control, además de esperar la finalización de la query
+}
+
+void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_index) {
+    pthread_mutex_lock(&exec_tracking_mutex);
+
+    int menor_prioridad = menor_prioridad_en_ejecucion;
+    if (menor_prioridad == -1 || query_nueva->prioridad > menor_prioridad) {
+        menor_prioridad_en_ejecucion = query_nueva->prioridad;
+        worker_con_menor_prioridad = worker_index;
+        log_info(logger, "Actualizada menor prioridad en ejecución a %d por query %d", query_nueva->prioridad, query_nueva->id_query);
+    }
+
+    pthread_mutex_unlock(&exec_tracking_mutex);
+
+}
+
+void liberar_worker(int worker_index){
+    // Proteger modificación del worker
+    pthread_mutex_lock(&worker_mutex);
+    array_workers[worker_index].ocupado = false;
+    array_workers[worker_index].query_actual = NULL;
+    pthread_mutex_unlock(&worker_mutex);
+    
+    // Actualizar métricas para algoritmo de prioridades
+    pthread_mutex_lock(&exec_tracking_mutex);
+    if (worker_con_menor_prioridad == worker_index) {
+        pthread_mutex_unlock(&exec_tracking_mutex);
+        buscar_query_menor_prioridad();
+    } else {
+        pthread_mutex_unlock(&exec_tracking_mutex);
+    }
+    
+    // Marcar como desocupado
+    marcar_worker_como_desocupado(worker_index);
+}
+
+void marcar_worker_como_desocupado(int worker_index){
+    pthread_mutex_lock(&workers_desocupados.mutex);
+    
+    // Agregar al array de workers desocupados
+    workers_desocupados.workers_desocupados[workers_desocupados.count] = &array_workers[worker_index];
+    
+    workers_desocupados.count++;
+    pthread_mutex_unlock(&workers_desocupados.mutex);
+    sem_post(&semaforo_workers_desocupados);
+}
+
+void buscar_query_menor_prioridad(){
+    pthread_mutex_lock(&worker_mutex);
+    
+    // Resetear tracking
+    menor_prioridad_en_ejecucion = -1;
+    worker_con_menor_prioridad = -1;
+    
+    // Iterar todos los workers buscando el de menor prioridad (mayor número)
+    for (int i = 0; i < cantidad_workers; i++) {
+        if (array_workers[i].ocupado && array_workers[i].query_actual != NULL) {
+            int prioridad_actual = array_workers[i].query_actual->prioridad;
+            
+            // Si es la primera query encontrada O tiene menor prioridad (número más grande)
+            if (menor_prioridad_en_ejecucion == -1 || prioridad_actual > menor_prioridad_en_ejecucion) {
+                menor_prioridad_en_ejecucion = prioridad_actual;
+                worker_con_menor_prioridad = i;
+            }
+        }
+    }
+    
+    pthread_mutex_unlock(&worker_mutex);
+    
+    if (menor_prioridad_en_ejecucion != -1) {
+        log_info(logger, "Nueva menor prioridad en ejecución: %d (worker %d)", 
+                 menor_prioridad_en_ejecucion, 
+                 array_workers[worker_con_menor_prioridad].identificador);
+    } else {
+        log_info(logger, "No hay queries en ejecución");
+    }
 }
