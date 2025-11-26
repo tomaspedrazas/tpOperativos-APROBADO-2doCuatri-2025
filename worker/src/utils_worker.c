@@ -149,7 +149,7 @@ void gestionar_master()
 
 
             
-            log_info(logger, "El PC de la Query con id: %d, luego de ejecutar es: %d.", query_recibida->id_query, query_recibida->pc_query);
+            log_info(logger, "Se le envia al MASTER aviso de finalizacion de la Query ID: %d", query_recibida->id_query);
 
             if(finalizo == 0){  //en caso que no se termine ni por error, desalojo o END(no deberia entrar nunca aca)
                 t_paquete* paquete = crear_paquete(FINALIZACION_QUERY_OK);

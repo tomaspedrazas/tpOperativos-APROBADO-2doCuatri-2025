@@ -17,6 +17,8 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
         log_error(logger,"No existe el directorio del file enviado %s",ruta_file_a_leer);
 
+        
+
         return 2;
 
     }
@@ -93,6 +95,9 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
         log_error(logger,"No existe el directorio del file enviado %s",ruta_file_a_escribir);
 
+        free(ruta_file_a_escribir);
+        free(ruta_tag_a_escribir);
+
         return 2;
 
     }
@@ -104,15 +109,15 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
         
     }
 
-    int longitud_contenido = strlen(contenido_a_escribir);
+    // int longitud_contenido = strlen(contenido_a_escribir);
 
-    if(longitud_contenido > tamanio_bloque){
+   /* if(longitud_contenido > tamanio_bloque){
 
         log_error(logger,"El tamanio del bloque: %d es mas chico que el tamanio del contenido a escribir: %d",tamanio_bloque,longitud_contenido);
 
         return 8;
 
-    }
+    } */
 
     char* ruta_metadata_config = string_duplicate(ruta_tag_a_escribir);
     string_append(&ruta_metadata_config,"/metadata.config");

@@ -524,8 +524,6 @@ void* manejar_worker(void *arg) {
                     
                     send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
 
-                    free(contenido_a_leer);
-
                     break;
 
                     case 3:

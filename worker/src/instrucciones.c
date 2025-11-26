@@ -382,18 +382,32 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         enviar_paquete(paquete, conexion_storage);
         eliminar_paquete(paquete);
 
+
         if(respuesta_storage(conexion_storage, query) == 1){
+
             log_info(logger,"FLUSH OK: Storage confirmó escritura de página %d",pag->numero_pagina);
         }
+
+        else
+        {
+        
+            finalizo = true;
+
+        }
+        
 
          // 6) Una vez persistida, marco la página como no modificada
         frame->bit_modificado = false;
 
     }
-        query->pc_query += 1;
 
+        if (finalizo == false)
+        {
+             query->pc_query += 1;
+            log_info(logger, "## Query %d: - Instrucción realizada: FLUSH", query->id_query);
 
-        log_info(logger, "## Query %d: - Instrucción realizada: FLUSH", query->id_query);
+        }
+        
         string_array_destroy(file_tag);
 
         free(parametro1);
