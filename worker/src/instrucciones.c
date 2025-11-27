@@ -230,6 +230,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         }
 
         log_info(logger, "## Query %d: - READ - Datos leídos: %s", query->id_query, buffer);
+        reenviar_read_a_master(query, buffer);
         query->pc_query += 1;
         free(buffer);
         free(parametro1);
@@ -811,3 +812,12 @@ bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storag
 
 
 
+void reenviar_read_a_master(t_query query, char *buffer){
+    t_paquete* paquete_read_a_master = crear_paquete(READ_COMPLETADO);
+    int len_buffer = string_length(buffer) + 1; //+1 para el \0
+    agregar_a_paquete(paquete_read_a_master, &len_buffer, sizeof(int));
+    agregar_a_paquete(paquete_read_a_master, buffer, len_buffer);
+    agregar_a_paquete(paquete_read_a_master, &query.id_query, sizeof(int));
+    enviar_paquete(paquete_read_a_master, conexion_master);
+    eliminar_paquete(paquete_read_a_master);
+}

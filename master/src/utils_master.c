@@ -113,39 +113,6 @@ void* manejar_query_control(void *arg)
     return NULL;
 }
 
-void *manejar_worker(void *arg)
-{
-    int socket_cliente = (int)(intptr_t)arg;
-    
-    while(true){
-        // Esperar mensajes del worker
-        op_code cod_op = recibir_codigo_operacion(socket_cliente);
-        
-        switch(cod_op) {
-            case FINALIZACION_QUERY_OK:
-                // TODO
-                // Terminó la ejecución de la query
-                // Encontrar índice del worker, liberar_worker(), etc.
-                break;
-            
-            case READ_COMPLETADO:
-                // Reenviar al query control
-            case OK_OPERACION:
-                // Reenviar al query control
-                recibir_reenviar_mensajes(socket_cliente);
-                break;
-            
-            // Otros casos...
-            
-            default:
-                log_error(logger, "Código de operación desconocido del worker: %d", cod_op);
-                break;
-        }
-    }
-    
-    return NULL;
-}
-
 void registrar_worker(int socket_cliente)
 {
     int identificador = recibir_identificador(socket_cliente);
@@ -242,45 +209,6 @@ t_query *recibir_query_del_control(int socket_cliente)
     }
 }
 
-/*
-Esto ya lo hacen los planificadores
-void procesar_queries_pendientes() {
-    // Esperar hasta que haya queries pendientes
-    sem_wait(&semaforo_queries);
-    
-    log_info(logger, "Procesando queries pendientes...");
-    
-    pthread_mutex_lock(&cola_queries.mutex);
-    
-    // Procesar queries de forma segura
-    int i = 0;
-    while (i < cola_queries.count) {
-        t_query *query = cola_queries.queries_pendientes[i];
-        
-        // Buscar worker disponible
-        int worker_index = encontrar_worker_disponible();
-        if (worker_index != -1) {
-
-            enviar_query_a_worker(worker_index, query);
-            
-            // Remover query de la cola
-            for (int j = i; j < cola_queries.count - 1; j++) {
-                cola_queries.queries_pendientes[j] = cola_queries.queries_pendientes[j + 1];
-            }
-            cola_queries.count--;
-            // TODO: Don't free query here - worker might still need it
-            // free(query); 
-            // No incrementar i porque removimos un elemento
-        } else {
-            // No hay workers disponibles, salir del loop
-            log_info(logger, "No hay más workers disponibles, saliendo del procesamiento de queries pendientes.");
-            break;
-        }
-    }
-    
-    pthread_mutex_unlock(&cola_queries.mutex);
-}*/
-
 // Busca un worker disponible y lo marca como ocupado
 int encontrar_worker_disponible()
 {
@@ -335,9 +263,9 @@ void enviar_query_a_worker(int worker_index, t_query *query) {
 
     // Enviar el paquete al worker
     enviar_paquete_query(worker_index, query);
-    recibir_reenviar_mensajes(array_workers[worker_index].socket);
 
-    log_info(logger, "Se envió el query N°%d al Worker %d", query->id_query, array_workers[worker_index].identificador);
+    // LOG OBLIGATORIO MASTER 1
+    log_info(logger, "## Se envía la query %d al Worker %d", query->id_query, array_workers[worker_index].identificador);
 }
 
 void agregar_query_a_cola(t_query *query) {
@@ -367,10 +295,6 @@ void agregar_query_a_cola(t_query *query) {
     sem_post(&semaforo_queries);
     
     log_info(logger, "Query %d agregada a la cola. Total en cola: %d", query->id_query, cola_queries.count);
-}
-
-void recibir_reenviar_mensajes(int socket_worker){
-    // Esta función recibe las lecturas del worker y las reenvía al query control, además de esperar la finalización de la query
 }
 
 void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_index) {
@@ -446,5 +370,31 @@ void buscar_query_menor_prioridad(){
                  array_workers[worker_con_menor_prioridad].identificador);
     } else {
         log_info(logger, "No hay queries en ejecución");
+    }
+}
+
+int buscar_worker_por_socket(int socket) {
+    pthread_mutex_lock(&worker_mutex);
+    
+    for (int i = 0; i < cantidad_workers; i++) {
+        if (array_workers[i].socket == socket) {
+            pthread_mutex_unlock(&worker_mutex);
+            return i;
+        }
+    }
+    
+    pthread_mutex_unlock(&worker_mutex);
+    return -1;
+}
+
+void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
+    pthread_mutex_lock(&cola_queries.mutex);
+    cola_queries.queries_pendientes[id_query]->estado = nuevo_estado;
+    pthread_mutex_unlock(&cola_queries.mutex);
+    log_info(logger, "Se actualizó el estado del query %d a %d", id_query, nuevo_estado);
+    if (nuevo_estado == EXIT) {
+        // LOG OBLIGATORIO MASTER 5
+        // TODO: Agregar el id del worker
+        log_info(logger,"## Se terminó la Query %d en el Worker ?", id_query);
     }
 }

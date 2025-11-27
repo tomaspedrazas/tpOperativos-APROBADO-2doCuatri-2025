@@ -10,6 +10,7 @@
 #include <utils/mensajes.h>
 #include <pthread.h>
 #include <semaphore.h>
+#include <escuchar_worker.h>
 
 typedef struct {
     t_query** queries_pendientes;
@@ -50,7 +51,6 @@ extern int worker_con_menor_prioridad;    // índice del worker con menor priori
 void conexiones_master();
 void* aceptar_conexiones_master(void* arg);
 void* manejar_query_control(void *arg);
-void* manejar_worker();
 void registrar_worker(int socket_cliente);
 int recibir_identificador(int socket_cliente);
 t_query* recibir_query_del_control(int socket_cliente);
@@ -63,5 +63,7 @@ void liberar_worker(int worker_index);
 void marcar_worker_como_desocupado(int worker_index);
 void buscar_query_menor_prioridad();
 void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_index);
+int buscar_worker_por_socket(int socket);
+void actualizar_estado_query(int id_query, estado_query nuevo_estado);
 
 #endif
