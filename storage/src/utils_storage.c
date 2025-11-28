@@ -265,6 +265,11 @@ void* manejar_worker(void *arg) {
                     break;
                 }
 
+              free(nombre_file_a_truncar);
+
+              free(nombre_tag_a_truncar);
+
+
              break;
 
             case TAG_FILE:
@@ -329,7 +334,12 @@ void* manejar_worker(void *arg) {
 
                     break;
 
-                }       
+                }
+
+             free(nombre_file_origen);
+             free(nombre_tag_origen);
+             free(nombre_file_destino);
+             free(nombre_tag_destino);
                 
 
             break;
@@ -427,6 +437,10 @@ void* manejar_worker(void *arg) {
 
                 }
 
+                free(nombre_file_a_escribir);
+                free(nombre_tag_a_escribir);
+                free(contenido_a_escribir);
+
              break;
 
 
@@ -486,6 +500,9 @@ void* manejar_worker(void *arg) {
                         break;
 
                 }
+
+                free(nombre_file_a_commitear);
+                free(nombre_tag_a_commitear);
 
             break;       
 
@@ -631,7 +648,8 @@ void* manejar_worker(void *arg) {
 
                 }        
                 
-
+                free(nombre_file_a_eliminar);
+                free(nombre_tag_a_eliminar);
 
 
                 break;
