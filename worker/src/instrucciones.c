@@ -179,10 +179,10 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         char** file_tag = string_split(parametro1,":");
 
-        char *archivo_a_escribir = string_array_pop(file_tag);
-
-
         char *tag_a_escribir = string_array_pop(file_tag);
+
+
+        char *archivo_a_escribir = string_array_pop(file_tag);
 
         char *direccion_base = string_duplicate(instruccion->valor2);
         char *cantidad = string_duplicate(instruccion->valor3);
