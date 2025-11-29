@@ -42,9 +42,22 @@ int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombr
         
     }
 
+   
+    
+
     char* ruta_tag_destino = string_duplicate(ruta_file_origen);
     string_append(&ruta_tag_destino,"/");
     string_append(&ruta_tag_destino,tag_file_destino);
+
+    if (existe_directorio(ruta_tag_destino))
+    {
+
+        log_error(logger,"El FILE:TAG %s:%s ya existe en STORAGE",nombre_file_destino,tag_file_destino);
+        return 7;
+
+
+    }
+    
 
     crear_directorio_tag_destino(ruta_tag_origen,ruta_tag_destino);
 
@@ -72,7 +85,7 @@ int taggear_archivo(char* nombre_file_origen,char* nombre_tag_origen,char* nombr
     pthread_mutex_unlock(&mutex_filesystem);
 
 
-    log_info(logger,"##<%d> - Tag creado <%s>:<%s>",query_id,nombre_file_origen,nombre_tag_origen);
+    log_info(logger,"##<%d> - Tag creado <%s>:<%s>",query_id,nombre_file_destino,tag_file_destino);
 
 
     free(ruta_file_origen);

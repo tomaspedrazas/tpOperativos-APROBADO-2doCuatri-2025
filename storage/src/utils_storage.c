@@ -322,6 +322,16 @@ void* manejar_worker(void *arg) {
 
                     break;
 
+                case 7:
+
+                    resultado_operacion_tag = TAG_YA_EXISTE_EN_ARCHIVO;
+
+                    send(socket_worker,&resultado_operacion_tag,sizeof(op_code),0);
+
+                    break;
+
+
+
                 case 4: 
 
                     resultado_operacion_tag = OK_OPERACION;
@@ -329,6 +339,8 @@ void* manejar_worker(void *arg) {
                     send(socket_worker,&resultado_operacion_tag,sizeof(op_code),0);
 
                     break;
+
+                
 
                 default:
 

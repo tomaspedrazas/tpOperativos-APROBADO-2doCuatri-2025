@@ -175,9 +175,14 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
     }
     case READ:{
         
-        char *parametro1 = strdup(instruccion->valor1);
-        char *archivo_a_escribir = strtok(parametro1, ":");
-        char *tag_a_escribir = strtok(NULL, ":");
+        char *parametro1 = string_duplicate(instruccion->valor1);
+
+        char** file_tag = string_split(parametro1,":");
+
+        char *archivo_a_escribir = string_array_pop(file_tag);
+
+
+        char *tag_a_escribir = string_array_pop(file_tag);
 
         char *direccion_base = string_duplicate(instruccion->valor2);
         char *cantidad = string_duplicate(instruccion->valor3);

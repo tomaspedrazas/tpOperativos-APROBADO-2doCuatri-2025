@@ -124,6 +124,8 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
             char* value_a_incluir_en_config = formatear_block(bloques_fisicos_asociados[0]);
 
+            log_info(logger,"EL valor de la ruta del bloque logico a leer es %s",ruta_bloque_logico);
+
             void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
 
             log_info(logger,"El hash del bloque logico al que apunta el bloque fisico: %d es %s",atoi(bloques_fisicos_asociados[0]),crypto_md5(contenido_bloque_logico,block_size));
