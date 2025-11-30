@@ -134,7 +134,7 @@ t_file_tag_gestion* obtener_o_crear_file_tag_global(char* file, char* tag) {
     return ft;
 }
 
-t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t_query* query,int conexion_storage) {
+t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t_query* query,int conexion_storage,char* file,char* tag) {
     if (ft == NULL) return NULL;
 
     // 1) buscar o crear metadata de la página en el File:Tag
@@ -154,6 +154,8 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
         usleep(retardo_memoria * 100);
         return pag;
     }
+
+    log_info(logger,"Query <%d>: - Memoria Miss - File: <%s> - Tag: <%s> - Pagina: <%d>",query->id_query,file,tag,nro_pagina);
 
     // 3) Necesitamos un frame: buscar uno libre
     int fidx = buscar_frame_libre();

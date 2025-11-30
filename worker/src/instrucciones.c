@@ -129,7 +129,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         for(int num_pag = pagina_inicial; num_pag <= pagina_final; num_pag++) {
 
         // 1) Garantiza que la página exista y esté cargada
-        t_pagina* pag = obtener_o_crear_pagina_global(ft, num_pag,query,conexion_storage);
+        t_pagina* pag = obtener_o_crear_pagina_global(ft, num_pag,query,conexion_storage,archivo_a_escribir,tag_a_escribir);
 
         int offset = (num_pag == pagina_inicial) ? offset_inicial : 0;
         int espacio_disp = tam_pagina - offset;
