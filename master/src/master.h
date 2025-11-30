@@ -3,6 +3,7 @@
 
 #include <utils_master.h>
 #include <planificador.h>
+#include <conexiones_master.h>
 
 void leer_config_master(t_config* config);
 

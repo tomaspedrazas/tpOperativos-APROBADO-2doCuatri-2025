@@ -3,113 +3,65 @@
 #define MAX_WORKERS 10
 
 int servidor_master;
+
+// WORKERS
 pthread_mutex_t worker_mutex = PTHREAD_MUTEX_INITIALIZER;
 worker array_workers[MAX_WORKERS];
 int cantidad_workers = 0;
-cola_queries_t cola_queries = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
-//queries_en_ejecucion_t queries_en_ejecucion = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER, -1};
-workers_desocupados_t workers_desocupados = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
-sem_t semaforo_queries; // Semáforo para bloquear cuando no hay queries
-sem_t semaforo_workers_desocupados; // Semáforo para bloquear cuando no hay workers 
 
+sem_t semaforo_workers_desocupados; // Semáforo para bloquear cuando no hay workers 
+workers_desocupados_t workers_desocupados = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
+
+// QUERIES
+cola_queries_t cola_queries = {NULL, 0, 0, PTHREAD_MUTEX_INITIALIZER};
+sem_t semaforo_queries; // Semáforo para bloquear cuando no hay queries
+int contador_querys = 0;
+
+// TRACKING PRIORIDADES
 pthread_mutex_t exec_tracking_mutex = PTHREAD_MUTEX_INITIALIZER;
 int menor_prioridad_en_ejecucion = -1;
 int worker_con_menor_prioridad = -1;
 
-int contador_querys = 0;
-
-void conexiones_master()
-{
-    // Inicializar el semáforo de queries pendientes (comienza en 0 - bloqueado)
-    sem_init(&semaforo_queries, 0, 0);
-    sem_init(&semaforo_workers_desocupados, 0, 0);
-
-    // Inicializar la estructura de workers desocupados
-    workers_desocupados.capacity = MAX_WORKERS;
-    workers_desocupados.workers_desocupados = malloc(sizeof(worker*) * MAX_WORKERS);
-    workers_desocupados.count = 0;
-
-    servidor_master = iniciar_servidor(puerto_escucha);
-
-    pthread_t hilo_master;
-
-    pthread_create(&hilo_master, NULL, aceptar_conexiones_master, 0);
-
-    pthread_join(hilo_master, NULL);
-}
-
-void *aceptar_conexiones_master(void *arg)
-{
-
-    op_code cod_operacion = 0;
-
-    while (1)
-    {
-        int socket_cliente = esperar_cliente(servidor_master, "cliente");
-
-        cod_operacion = recibir_codigo_operacion(socket_cliente);
-        switch (cod_operacion)
-        {
-        // En caso que se conecte un query control
-        case QUERY_CONTROL_HANDSHAKE:
-            log_info(logger, "Se conectó el Query Control");
-
-            // Leer el resto del paquete para evitar desfasaje
-            recibir_paquete_vacio(socket_cliente);
-
-            pthread_t hilo_gestion_master;
-            pthread_create(&hilo_gestion_master, NULL, manejar_query_control, (void*)(intptr_t)socket_cliente);
-            pthread_detach(hilo_gestion_master);
-            break;
-
-        // En caso que se conecte un worker
-        case WORKER_MASTER_HANDSHAKE:
-            log_info(logger, "Se conectó un Worker");
-
-            // Leer el resto del paquete para evitar desfasaje
-            recibir_paquete_vacio(socket_cliente);
-
-            enviar_ok(WORKER_MASTER_HANDSHAKE, socket_cliente);
-            registrar_worker(socket_cliente);
-            pthread_t hilo_gestion_worker;
-            pthread_create(&hilo_gestion_worker, NULL, manejar_worker, (void*)(intptr_t)socket_cliente);
-            pthread_detach(hilo_gestion_worker);
-            break;
-
-        default:
-            log_error(logger, "Tipo de cliente desconocido");
-            break;
-        }
-    }
-}
-
 void* manejar_query_control(void *arg)
 {
     int socket_cliente = (int)(intptr_t)arg;
-    op_code codigo_operacion = recibir_codigo_operacion(socket_cliente);
-    switch (codigo_operacion)
-    {
-    case ENVIAR_PATH_QUERY_MASTER:
-        log_info(logger, "Query control está enviando el path de un query");
-        t_query *query;
-        query = recibir_query_del_control(socket_cliente);
 
-        log_info(logger, "El ID de la query es: %d", query->id_query);
-        log_info(logger, "El PC de la query: %d", query->pc_query);
-        log_info(logger, "La longitud del path: %d", query->longitud_path);
-        log_info(logger, "El path: %s", query->path_query);  
+    while(true) {
+        op_code codigo_operacion = recibir_codigo_operacion_query_control_a_master(socket_cliente);
 
-        if (query != NULL)
-        {
-            agregar_query_a_cola(query);
+        // Si hubo error de lectura (query control desconectado), salir del loop
+        if (codigo_operacion == -1) {
+            break;
         }
-        break;
 
-    default:
-        log_error(logger, "Se esperaba ENVIAR_PATH_QUERY_MASTER, se recibió op_code %d", codigo_operacion);
-        close(socket_cliente);
-        break;
+        switch (codigo_operacion)
+        {
+        case ENVIAR_PATH_QUERY_MASTER:
+            log_info(logger, "Query control está enviando el path de un query");
+            t_query *query;
+            query = recibir_query_del_control(socket_cliente);
+
+            // Si query es NULL, hubo error al recibir (desconexión)
+            if (query == NULL) {
+                query_control_desconectado(socket_cliente);
+                return NULL;
+            }
+
+            log_info(logger, "El ID de la query es: %d", query->id_query);
+            log_info(logger, "El PC de la query: %d", query->pc_query);
+            log_info(logger, "La longitud del path: %d", query->longitud_path);
+            log_info(logger, "El path: %s", query->path_query);
+
+            agregar_query_a_cola(query);
+            break;
+
+        default:
+            log_error(logger, "Se esperaba ENVIAR_PATH_QUERY_MASTER, se recibió op_code %d", codigo_operacion);
+            close(socket_cliente);
+            return NULL;
+        }
     }
+
     return NULL;
 }
 
@@ -163,28 +115,47 @@ int recibir_identificador(int socket_cliente)
 t_query *recibir_query_del_control(int socket_cliente)
 {
     t_query *query_recibida = malloc(sizeof(t_query));
+    if (query_recibida == NULL) {
+        log_error(logger, "Error al asignar memoria para query_recibida");
+        return NULL;
+    }
 
     // Recibir el tamaño del buffer
     size_t buffer_size;
-    recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
+    if (recv_safe(socket_cliente, &buffer_size, sizeof(size_t)) <= 0) {
+        free(query_recibida);
+        return NULL;
+    }
 
     // Recibir el buffer
     void* buffer = malloc(buffer_size);
-    recv(socket_cliente, buffer, buffer_size, MSG_WAITALL);
+    if (buffer == NULL) {
+        log_error(logger, "Error al asignar memoria para el buffer");
+        free(query_recibida);
+        return NULL;
+    }
+
+    if (recv_safe(socket_cliente, buffer, buffer_size) <= 0) {
+        free(buffer);
+        free(query_recibida);
+        return NULL;
+    }
 
     // Deserializar el path
     size_t offset = 0;
     size_t tamanio_path = strlen((char*)buffer) + 1;
     query_recibida->path_query = malloc(tamanio_path);
+    if (query_recibida->path_query == NULL) {
+        log_error(logger, "Error al asignar memoria para path_query");
+        free(buffer);
+        free(query_recibida);
+        return NULL;
+    }
+
     memcpy(query_recibida->path_query, buffer + offset, tamanio_path);
     offset += tamanio_path;
 
-    if (query_recibida->path_query == NULL)
-    {
-        log_error(logger, "Error al recibir el path del query");
-        return 0;
-    }else{
-        log_info(logger, "Se recibió el path del query: %s", query_recibida->path_query);
+    log_info(logger, "Se recibió el path del query: %s", query_recibida->path_query);
 
     // Deserializar la prioridad
     uint32_t prioridad;
@@ -192,21 +163,22 @@ t_query *recibir_query_del_control(int socket_cliente)
     log_info(logger, "Se recibió la prioridad del query: %d", prioridad);
 
     free(buffer);
-        
-        //TODO
-        query_recibida->id_query = contador_querys + 1;
-        contador_querys++;
-        
-        query_recibida->pc_query = 0;
 
-        query_recibida->longitud_path = strlen(query_recibida->path_query);
+    //TODO
+    query_recibida->id_query = contador_querys + 1;
+    contador_querys++;
 
-        query_recibida->prioridad = prioridad;
+    query_recibida->pc_query = 0;
 
-        query_recibida->estado = READY;
+    query_recibida->longitud_path = strlen(query_recibida->path_query);
 
-        return query_recibida;
-    }
+    query_recibida->prioridad = prioridad;
+
+    query_recibida->estado = READY;
+
+    query_recibida->socket_control = socket_cliente;
+
+    return query_recibida;
 }
 
 // Busca un worker disponible y lo marca como ocupado
@@ -397,4 +369,25 @@ void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
         // TODO: Agregar el id del worker
         log_info(logger,"## Se terminó la Query %d en el Worker ?", id_query);
     }
+}
+
+// Helper
+worker_info_t obtener_info_worker(int socket_cliente) {
+    worker_info_t info = {-1, -1, -1};
+    
+    pthread_mutex_lock(&worker_mutex);
+    
+    int worker_index = buscar_worker_por_socket(socket_cliente);
+    if (worker_index == -1) {
+        log_error(logger, "No se encontró el worker para el socket %d", socket_cliente);
+        pthread_mutex_unlock(&worker_mutex);
+        return info;
+    }
+    
+    info.worker_index = worker_index;
+    info.socket_control = array_workers[worker_index].query_actual->socket_control;
+    info.query_id = array_workers[worker_index].query_actual->id_query;
+    
+    pthread_mutex_unlock(&worker_mutex);
+    return info;
 }

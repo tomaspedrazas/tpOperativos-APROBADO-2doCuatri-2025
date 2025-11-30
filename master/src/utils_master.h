@@ -11,6 +11,7 @@
 #include <pthread.h>
 #include <semaphore.h>
 #include <escuchar_worker.h>
+#include <conexiones_master.h>
 
 typedef struct {
     t_query** queries_pendientes;
@@ -35,6 +36,12 @@ typedef struct {
     pthread_mutex_t mutex;
 } workers_desocupados_t;
 
+typedef struct {
+    int worker_index;
+    int socket_control;
+    int query_id;
+} worker_info_t;
+
 extern char* puerto_escucha;
 
 extern int puerto_escucha_num;
@@ -47,6 +54,15 @@ extern int servidor_master;
 extern pthread_mutex_t exec_tracking_mutex;
 extern int menor_prioridad_en_ejecucion;  // -1 si no hay queries ejecutándose
 extern int worker_con_menor_prioridad;    // índice del worker con menor prioridad
+
+extern worker array_workers[];
+extern pthread_mutex_t worker_mutex;
+extern int cantidad_workers;
+
+extern cola_queries_t cola_queries;
+extern sem_t semaforo_queries;
+extern sem_t semaforo_workers_desocupados;
+extern workers_desocupados_t workers_desocupados;
 
 void conexiones_master();
 void* aceptar_conexiones_master(void* arg);
@@ -65,5 +81,6 @@ void buscar_query_menor_prioridad();
 void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_index);
 int buscar_worker_por_socket(int socket);
 void actualizar_estado_query(int id_query, estado_query nuevo_estado);
+worker_info_t obtener_info_worker(int socket_cliente);
 
 #endif
