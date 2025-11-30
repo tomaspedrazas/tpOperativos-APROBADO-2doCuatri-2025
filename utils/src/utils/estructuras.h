@@ -53,33 +53,7 @@ typedef struct {
     int socket; // socket asociado
 } t_worker;
 
-typedef struct {
-    bool ocupado;            // 0 libre, 1 ocupado
-    int id_query;           // qué query lo utiliza, -1 si no tiene
-    char* nombre_file;      // Nombre del File del que se cargó la página. (Se necesita free)
-    char* tag;
-    int pagina;
-    bool bit_uso;            // para CLOCK-M
-    bool bit_modificado;     // para CLOCK-M
-    uint64_t timestamp_lru; // para LRU (marca de tiempo)
-} t_frame;
 
-typedef struct {
-    int numero_pagina;
-    int frame_asignado;   // -1 si la página NO está cargada
-    bool bit_presencia;    // 0 = no está, 1 = está en memoria
-} t_pagina;
-
-typedef struct {
-    char* nombre_file;
-    char* tag;
-    t_list* paginas;  // Lista de t_pagina* (Todas las páginas lógicas de este File:Tag).
-} t_file_tag_gestion; //tabla de paginas
-
-typedef struct {
-    int id_query;
-    t_list* files_en_uso;  // lista de t_file_tag_gestion*
-} t_gestion_query; 
 
 typedef struct{
 
@@ -88,6 +62,44 @@ typedef struct{
     char** bloques_fisicos_asociados;
 
 }t_tag_metadata;
+
+
+typedef struct{
+
+    int nro_pagina;
+    void* contenido;
+    bool bit_presencia_en_memoria_interna;
+
+}t_pagina;
+
+typedef struct{
+
+    char* file;
+    char* tag;
+    t_list* tabla_paginas;
+
+}t_file_tag_paginas;
+
+
+typedef struct{
+
+    int nro_frame;
+    int tamanio;
+    bool bit_ocupado;
+    t_pagina* pagina;
+    bool bit_uso;
+    bool bit_modificado;
+    int ultima_vez_accedido;
+    char* nombre_file;
+    char* nombre_tag;
+
+
+
+
+}t_frame;
+
+
+
 
 extern t_list* workers_head;
 extern pthread_mutex_t mutex_workers;

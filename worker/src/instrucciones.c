@@ -1,6 +1,6 @@
 #include <instrucciones.h>
 
-void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_query){
+void procesar_instruccion(t_query *query, char *linea){
     //estructura la linea en una t_instruccion
     t_instruccion* instruccion = generar_instruccion(linea);
 
@@ -37,12 +37,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         
         if(respuesta_storage(conexion_storage, query) == 1){
         
-            t_file_tag_gestion* ft_global = obtener_o_crear_file_tag_global(archivo_a_crear, tag);
-            list_add(tabla_file_tags_global, ft_global);
-
-            t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
-            t_file_tag_gestion* ft_query = obtener_o_crear_file_tag(tabla_q, archivo_a_crear, tag);
-            list_add(tabla_q->files_en_uso, ft_query);
+            agregar_elemento_a_lista_file_tags_global(0,archivo_a_crear,tag);
 
             log_info(logger, "## Query %d: - Instrucción realizada: CREATE", query->id_query);
             query->pc_query += 1;
@@ -110,8 +105,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         log_info(logger,"Se recibio la instruccion WRITE relacionada al FILE:TAG %s:%s,escribiendo en la direccion base %s el valor %s",archivo_a_escribir,tag_a_escribir,direccion_base,valor_a_escribir);
         
-        t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
-        t_file_tag_gestion* ft = obtener_o_crear_file_tag(tabla_q, archivo_a_escribir, tag_a_escribir);
+        
 
         int base = atoi(direccion_base);
         char* buffer = string_duplicate(valor_a_escribir);
@@ -179,66 +173,82 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         char** file_tag = string_split(parametro1,":");
 
-        char *tag_a_escribir = string_array_pop(file_tag);
+        char *tag_a_leer = string_array_pop(file_tag);
 
 
-        char *archivo_a_escribir = string_array_pop(file_tag);
+        char *archivo_a_leer = string_array_pop(file_tag);
 
         char *direccion_base = string_duplicate(instruccion->valor2);
         char *cantidad = string_duplicate(instruccion->valor3);
 
         log_info(logger,"Se recibio la instruccion READ relacionada al FILE:TAG %s:%s,leyendo desde la direccion base %s la cantidad de bytes %s",archivo_a_escribir,tag_a_escribir,direccion_base,cantidad);
 
-        t_gestion_query* tabla_q = obtener_o_crear_tabla_query(query->id_query);
-        t_file_tag_gestion* ft = obtener_o_crear_file_tag(tabla_q, archivo_a_escribir, tag_a_escribir);
+        t_file_tag_paginas* file_tag_paginas = buscar_file_tag_en_tabla_global(archivo_a_leer,tag_a_leer);
 
-        int base = atoi(direccion_base);
-        int bytes_a_leer = atoi(cantidad);
+        if (file_tag_paginas == NULL)
+        {
+            log_error(logger,"No existe el FILE:TAG %s:%s recibido desde la instruccion",archivo_a_escribir,tag_a_escribir);
 
-        int pagina_inicial = base / tam_pagina; //pagina sobre la que se arranca a buscar
-        int offset_inicial = base % tam_pagina; //offset de la direccion enviada
-        int pagina_final = (base + bytes_a_leer - 1) / tam_pagina;
+            //DEBERIA AVISAR A MASTER PARA QUE DESALOJE LA QUERY
+        }
 
-        log_info(logger,"La pagina inicial es %d,la pagina final a buscar es %d y el offset es %d",pagina_inicial,pagina_final,offset_inicial);
+    
+        if (file_tag_paginas != NULL)
+        {
+        
+            int base = atoi(direccion_base);
+            int bytes_a_leer = atoi(cantidad);
 
-        int leido = 0;
-        void* direccion_fisica_inicial;
+            int pagina_inicial = base / tam_pagina; //pagina sobre la que se arranca a buscar
+            int offset_inicial = base % tam_pagina; //offset de la direccion enviada
+            int pagina_final = (base + bytes_a_leer - 1) / tam_pagina;
 
-        char* buffer = malloc(bytes_a_leer + 1); //+1 para el \0 al final
-        buffer[bytes_a_leer] = '\0'; //null termination
-        for(int num_pag = pagina_inicial; num_pag <= pagina_final; num_pag++) {
+            log_info(logger,"La pagina inicial es %d,la pagina final a buscar es %d y el offset es %d",pagina_inicial,pagina_final,offset_inicial);
 
-            // 1) Garantiza que la página exista y esté cargada
-            t_pagina* pag = obtener_o_crear_pagina_global(ft, num_pag,query,conexion_storage);
+            int leido = 0;
+            void* direccion_fisica_inicial;
 
-            int offset = (num_pag == pagina_inicial) ? offset_inicial : 0;
-            int espacio_disp = tam_pagina - offset;
+            char* buffer = malloc(bytes_a_leer + 1); //+1 para el \0 al final
+            buffer[bytes_a_leer] = '\0'; //null termination
+            for(int num_pag = pagina_inicial; num_pag <= pagina_final; num_pag++) 
+            {
 
-            int leer_ahora = (bytes_a_leer - leido < espacio_disp)
-                               ? (bytes_a_leer - leido)
-                               : espacio_disp;
+                // 1) Garantiza que la página exista y esté cargada
+                t_pagina* pag = buscar_pagina_en_tabla_frames()
 
-            // 2) Dirección física real del frame donde leer
-            void* direccion_fisica = frame_address(pag->frame_asignado);
+                int offset = (num_pag == pagina_inicial) ? offset_inicial : 0;
+                int espacio_disp = tam_pagina - offset;
+
+                int leer_ahora = (bytes_a_leer - leido < espacio_disp)
+                                 ? (bytes_a_leer - leido)
+                                 : espacio_disp;
+
+                // 2) Dirección física real del frame donde leer
+                void* direccion_fisica = frame_address(pag->frame_asignado);
             
-            if(num_pag == pagina_inicial){//lo hago para copiarme la primer direccion fisica y poder hacer el log obligatorio
+                if(num_pag == pagina_inicial)
+                {//lo hago para copiarme la primer direccion fisica y poder hacer el log obligatorio
                 direccion_fisica_inicial = frame_address(pag->frame_asignado);
-            }
+                }
 
             // 3) Lectura real en memoria interna
-            memcpy(buffer + leido,
+                memcpy(buffer + leido,
                    (char*)direccion_fisica + offset,
                    leer_ahora);
 
-            tabla_frames[pag->frame_asignado].bit_uso = true;
+                tabla_frames[pag->frame_asignado].bit_uso = true;
 
-            if(strcmp(algoritmo_reemplazo, "LRU") == 0) {
+                if(strcmp(algoritmo_reemplazo, "LRU") == 0)
+                {
+
                 tabla_frames[pag->frame_asignado].timestamp_lru = get_timestamp_ms();
-            }
+
+                }
 
 
             leido += leer_ahora;
-        }
+
+            }
 
         log_info(logger, "Query %d: Acción: LEER - Dirección Física: %p - Valor: %s", query->id_query, direccion_fisica_inicial, buffer);
         
@@ -246,11 +256,14 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         query->pc_query += 1;
 
         free(buffer);
+
+     }
+
         free(parametro1);
         free(direccion_base);
         free(cantidad);
-        free(tag_a_escribir);
-        free(archivo_a_escribir);
+        free(tag_a_leer);
+        free(archivo_a_leer);
         string_array_destroy(file_tag);
 
         break;

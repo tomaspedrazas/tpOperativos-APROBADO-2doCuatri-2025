@@ -15,7 +15,7 @@
 #include <../../utils/src/utils/mensajes.h>
 #include <utils_worker.h>
 
-void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_query);
+void procesar_instruccion(t_query *query, char *linea);
 t_instruccion* generar_instruccion(char* linea);
 char** descomponer_cadena_instruccion(char *cadena, char *delimitador);
 tipo_instruccion convert_a_enum_tipo_instruccion(char *cadena_tipo);
