@@ -242,13 +242,17 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         log_info(logger, "Query %d: Acción: LEER - Dirección Física: %p - Valor: %s", query->id_query, direccion_fisica_inicial, buffer);
         
-        log_info(logger, "“## Query %d: - Instrucción realizada: READ", query->id_query);
+        log_info(logger, "## Query %d: - Instrucción realizada: READ", query->id_query);
         query->pc_query += 1;
 
         free(buffer);
         free(parametro1);
         free(direccion_base);
         free(cantidad);
+        free(tag_a_escribir);
+        free(archivo_a_escribir);
+        string_array_destroy(file_tag);
+
         break;
     }
     case TAG:{
