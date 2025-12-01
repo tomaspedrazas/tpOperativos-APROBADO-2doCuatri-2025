@@ -29,7 +29,7 @@ int puntero_clock = 0;
 
 
 bool finalizo;//para ver si una query tuvo error o finalizo
-bool desalojar;
+bool desalojar;//para ver si llego un desalojo
 
 void *conectar_master()
 {
@@ -309,8 +309,7 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
 
     pthread_t hilo_desalojo;
     pthread_create(&hilo_desalojo, NULL, escuchar_desalojo, NULL);
-    pthread_detach(hilo_desalojo);
-
+    
     char *linea = NULL;
     size_t len = 0;
     ssize_t read;
@@ -368,6 +367,8 @@ void* escuchar_desalojo(){
         if (codigo == DESALOJAR_QUERY) {
             desalojar = true;
             break;
+        }else {
+            log_warning(logger, "Hilo escucha: Se recibio op_code inesperado o desconexion: %d", codigo);
         }
     }
     return NULL;
