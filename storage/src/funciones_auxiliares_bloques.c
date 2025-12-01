@@ -18,3 +18,17 @@ bool existe_archivo(char* ruta) {
     struct stat st;
     return (stat(ruta, &st) == 0 && S_ISREG(st.st_mode));
 }
+
+
+bool bloque_tiene_mas_de_dos_hardlinks(char* ruta_bloque) {
+    struct stat info;
+
+    if (stat(ruta_bloque, &info) == -1) {
+        log_error(logger, "Error obteniendo stat de '%s': %s",
+                  ruta_bloque, strerror(errno));
+        return false; // Duda: acá se podría retornar false o abortar según tu flujo
+    }
+
+    // Verifica si hay más de dos hard links
+    return (info.st_nlink > 2);
+}

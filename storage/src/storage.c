@@ -17,17 +17,26 @@ char* block_size_cadena;
 int fs_size;
 int block_size;
 t_config* archivo_superbloc;
+char* ruta_archivo_config_storage;
 
 int id_worker;
 
 int main(int argc, char* argv[]) {
-    saludar("storage");
+
+    if (argc < 2) {
+        printf("Por favor ingrese 1 argumento.\n");
+        return 1;
+    }
+
+    ruta_archivo_config_storage = malloc(strlen(argv[1]) + 1); // Asegurate que el tamaño sea suficiente
+    ruta_archivo_config_storage = string_duplicate(argv[1]);
+  
 
     cantidad_workers = 0;
 
     inicializar_lista_workers();
     
-    config = config_create("../src/storage.config");
+    config = config_create(ruta_archivo_config_storage);
 
     if(config == NULL){
         printf("Error con el config\n");
@@ -51,10 +60,11 @@ int main(int argc, char* argv[]) {
 
     iniciar_filesystem();
 
-
     conexiones_storage();
 
     liberar_recursos(logger,config,archivo_superbloc);
+
+    free(ruta_archivo_config_storage);
 
 
 
@@ -118,6 +128,7 @@ void liberar_recursos(t_log* logger,t_config* config_storage,t_config* config_su
 
     config_destroy(config_superbloc);
     config_destroy(config_storage);
+    
 
     //log_destroy(logger); // Descomentar luego de hacer todas las pruebas
 
