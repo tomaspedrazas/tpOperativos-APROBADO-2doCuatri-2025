@@ -1,7 +1,6 @@
 #include <utils/hello.h>
 #include <master.h>
 
-
 char* puerto_escucha;
 char* log_level;
 char* algoritmo_planificacion;
@@ -33,6 +32,10 @@ int main(int argc, char* argv[]) {
     puerto_escucha_num = atoi(puerto_escucha);
 
     iniciar_planificador();
+
+    pthread_t hilo_aging;
+    pthread_create(&hilo_aging, NULL, (void*) aging, NULL);
+    
     conexiones_master();
 
     return 0;

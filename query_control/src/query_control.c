@@ -92,6 +92,7 @@ void enviar_query_a_master(char *path, uint32_t prioridad, int socket)
   t_paquete *paquete = crear_paquete(ENVIAR_PATH_QUERY_MASTER);
   size_t tamanio_path = strlen(path) + 1; // +1 para el caracter nulo
   agregar_a_paquete(paquete, path, tamanio_path);
+  agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
   //TODO, faltaria mandar tmb la prioridad de la query
   enviar_paquete(paquete, socket);
   eliminar_paquete(paquete);
