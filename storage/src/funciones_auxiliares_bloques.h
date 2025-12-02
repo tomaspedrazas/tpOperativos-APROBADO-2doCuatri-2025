@@ -13,9 +13,12 @@
 #include <errno.h>
 #include <limits.h>
 #include <commons/crypto.h>
+#include <utils/shared.h>
 
 char* formatear_block(char* numero);
 
 bool existe_archivo(char* ruta);
+
+bool bloque_tiene_mas_de_dos_hardlinks(char* ruta_bloque);
 
 #endif

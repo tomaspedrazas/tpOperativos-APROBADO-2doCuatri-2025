@@ -8,6 +8,9 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     if (!existe_directorio(ruta_file_a_commitear)) {
         log_error(logger, "##<%d> - No existe el FILE <%s>", id_query, nombre_archivo);
+
+        free(ruta_file_a_commitear);
+
         return 2;
     }
 
@@ -18,6 +21,10 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     if (!existe_directorio(ruta_tag)) {
         log_error(logger, "##<%d> - No existe <%s>:<%s>", id_query, nombre_archivo, nombre_tag);
+
+        free(ruta_file_a_commitear);
+        free(ruta_tag);
+
         return 3;
     }
 
@@ -44,6 +51,10 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
     {
         log_error(logger,"No se pudo abrir el config de %s:%s",nombre_archivo,nombre_tag);
 
+        free(ruta_file_a_commitear);
+        free(ruta_tag);
+        free(metadata_tag);
+
     }
 
     if(string_to_estado_tag(config_get_string_value(metadata_tag,"ESTADO")) == COMMITED)
@@ -51,7 +62,9 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
         log_warning(logger,"El FILE:TAG %s:%s ya se encuentra COMMITEADO",nombre_archivo,nombre_tag);
         
-
+        free(ruta_file_a_commitear);
+        free(ruta_tag);
+        free(metadata_tag);
         return 11;
 
 
@@ -110,6 +123,8 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
             log_info(logger,"El bloque logico %d apunta al bloque fisico %s",iterador,bloques_fisicos_asociados[0]);
 
             char* value_a_incluir_en_config = formatear_block(bloques_fisicos_asociados[0]);
+
+            log_info(logger,"EL valor de la ruta del bloque logico a leer es %s",ruta_bloque_logico);
 
             void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
 
@@ -219,12 +234,16 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
         string_append(&blocks_a_actualizar,"[");
 
+        log_info(logger,"La cantidad de numeros dentro del metadata.config del FILE:TAG %s:%s es %d",nombre_archivo,nombre_tag,string_array_size(bloques_fisicos_asociados));
+
         for(int i=0;i<string_array_size(bloques_fisicos_asociados);i++){
 
          char* ruta_bloque_logico = string_duplicate(ruta_directorio_bloques_logicos);
          
          string_append(&ruta_bloque_logico,"/");
          string_append(&ruta_bloque_logico,nombre_bloque_logico(i));
+
+         log_info(logger,"La ruta del bloque logico a leer es  %s",ruta_bloque_logico);
 
          void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
         
@@ -365,6 +384,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
     log_info(logger,"##<%d> - Commit de File:Tag <%s>:<%s>",id_query,nombre_archivo,nombre_tag);
 
+    free(ruta_file_a_commitear);
     free(ruta_tag);
     free(ruta_metadata);
 

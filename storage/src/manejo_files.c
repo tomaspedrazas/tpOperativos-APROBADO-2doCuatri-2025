@@ -17,7 +17,8 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
         log_error(logger,"No existe el directorio del file enviado %s",ruta_file_a_leer);
 
-        
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
 
         return 2;
 
@@ -26,6 +27,11 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
     if(!existe_directorio(ruta_tag_a_leer)){
 
         log_error(logger,"No existe el directorio del tag enviado %s",ruta_tag_a_leer);
+
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
+
+
         return 3;
         
     }
@@ -45,6 +51,10 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
     {
 
         log_error(logger,"Lectura fuera de tamanio de FILE:TAG");
+
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
+        free(ruta_a_leer_bloque_logico);
 
         return 5;
 
@@ -77,7 +87,8 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
 
 
-int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque){
+int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque)
+{
 
     char* ruta_file_a_escribir = string_duplicate(ruta_storage);
     string_append(&ruta_file_a_escribir,"/files");
@@ -109,15 +120,6 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
         
     }
 
-    // int longitud_contenido = strlen(contenido_a_escribir);
-
-   /* if(longitud_contenido > tamanio_bloque){
-
-        log_error(logger,"El tamanio del bloque: %d es mas chico que el tamanio del contenido a escribir: %d",tamanio_bloque,longitud_contenido);
-
-        return 8;
-
-    } */
 
     char* ruta_metadata_config = string_duplicate(ruta_tag_a_escribir);
     string_append(&ruta_metadata_config,"/metadata.config");
@@ -163,12 +165,27 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
         string_append(&ruta_bitmap,"/");
         string_append(&ruta_bitmap,"bitmap.bin");
 
-        char* ruta_bloque_fisico_a_escribir = string_new();
+
+
+        char* bloque_fisico_asociado = (tag_a_leer->bloques_fisicos_asociados[numero_bloque_logico_a_escribir]);
+
+        log_info(logger,"EL bloque fisico %d esta asociado actualmente al bloque logico %d ",atoi(bloque_fisico_asociado),numero_bloque_logico_a_escribir);
+
+        char* ruta_bloque_fisico_a_escribir = string_duplicate(ruta_archivo_bloques_fisicos);
+
+
+        string_append(&ruta_bloque_fisico_a_escribir,"/");
+        string_append(&ruta_bloque_fisico_a_escribir,formatear_block(bloque_fisico_asociado));
+        string_append(&ruta_bloque_fisico_a_escribir,".dat");
+
+        log_info(logger,"La ruta del bloque fisico a escribir es: %s",ruta_bloque_fisico_a_escribir);
+         
+
+
         
         //Evaluo si el bloque logico se vincula a otro bloque fisico diferente a 0
 
-        if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == true){
-
+        if(bloque_tiene_mas_de_dos_hardlinks(ruta_bloque_fisico_a_escribir) == true){
             
 
             log_info(logger,"Se busca bloque fisico nuevo para escribir y marcar en bitmap el bloque ocupado");
@@ -207,7 +224,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
             ruta_bloque_fisico_a_escribir = obtener_ruta_bloque_fisico(directorio_bloques_fisicos,bloque_fisico);
 
             // escribir archivo físico ya lo hiciste antes y debe devolver éxito
-            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir,contenido_a_escribir,retardo_acceso_bloque_entero))
+            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir,contenido_a_escribir,retardo_acceso_bloque_entero,block_size))
             {
                 log_error(logger, "No se pudo escribir archivo físico %s", ruta_bloque_fisico_a_escribir);
                 // manejar error (liberar bitmap, etc.)
@@ -246,7 +263,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
         }
 
-        if(bloque_logico_apunta_a_fisico_cero(ruta_a_leer_bloque_logico,ruta__bloque_fisico_cero) == false){
+        if(bloque_tiene_mas_de_dos_hardlinks(ruta_bloque_fisico_a_escribir) == false){
 
             // Se debe escribir el bloque fisico en el mismo archivo de bloque fisico que apunta el bloque logico
 
@@ -257,7 +274,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             ruta_bloque_fisico_a_escribir = obtener_bloque_fisico_desde_bloque_logico(ruta_a_leer_bloque_logico,ruta_directorio_bloque_fisicos);
 
-            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir,retardo_acceso_bloque_entero)) {
+            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir,retardo_acceso_bloque_entero,block_size)) {
                 log_error(logger, "No se pudo escribir archivo físico %s", ruta_bloque_fisico_a_escribir);
                 // manejar error (liberar bitmap, etc.)
                 return 11;
@@ -281,6 +298,45 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
     return 16;
 
+}
+
+bool escribir_en_archivo(char* ruta, void* contenido, int retardo_acceso_bloque_entero, int tamanio_bloque) {
+
+    FILE* archivo = fopen(ruta, "wb");
+    if (archivo == NULL) {
+        log_error(logger, "Error al abrir el archivo '%s' para escritura: %s",
+                  ruta, strerror(errno));
+        return false;
+    }
+
+    usleep(retardo_acceso_bloque_entero * 100); // Mantengo el retardo
+
+    // Crear buffer lleno en 0
+    void* buffer = calloc(1, tamanio_bloque);
+    if(buffer == NULL) {
+        fclose(archivo);
+        log_error(logger, "Error en calloc: no se pudo reservar memoria");
+        return false;
+    }
+
+    // Copiar el contenido real dentro del buffer relleno en 0
+    memcpy(buffer, contenido, tamanio_bloque);
+
+    size_t escrito = fwrite(buffer, 1, tamanio_bloque, archivo);
+
+    free(buffer);
+
+    if (escrito != tamanio_bloque) {
+        log_error(logger,
+                 "Error al escribir en archivo '%s': escrito %zu de %d bytes (%s)",
+                 ruta, escrito, tamanio_bloque, strerror(errno));
+        fclose(archivo);
+        return false;
+    }
+
+    fflush(archivo);
+    fclose(archivo);
+    return true;
 }
 
 
@@ -327,41 +383,7 @@ char* obtener_ruta_bloque_fisico(const char* ruta_directorio, int numero_bloque)
 }
 
 
-bool escribir_en_archivo(const char* ruta, const void* contenido,int retardo_acceso_bloque_entero) {
 
-    FILE* archivo = fopen(ruta, "w");
-    if (archivo == NULL) {
-        log_error(logger, "Error al abrir el archivo '%s' para escritura: %s",
-                  ruta, strerror(errno));
-        return false;
-    }
-
-    // escribir sin asumir que es texto — usar fwrite en vez de fputs
-    size_t longitud = strlen((const char*)contenido);
-
-    usleep(retardo_acceso_bloque_entero * 100);
-    size_t escrito = fwrite(contenido, 1, longitud, archivo);
-
-    if (escrito < longitud) {
-        log_error(logger,
-                 "Error al escribir en archivo '%s': escrito %zu de %zu bytes (%s)",
-                 ruta, escrito, longitud, strerror(errno));
-        fclose(archivo);
-        return false;
-    }
-
-    // Flush por seguridad
-    if (fflush(archivo) != 0) {
-        log_error(logger,
-                  "Error al hacer flush en archivo '%s': %s",
-                  ruta, strerror(errno));
-        fclose(archivo);
-        return false;
-    }
-
-    fclose(archivo);
-    return true;
-}
 
 void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque,int numero_bloque_logico){
 

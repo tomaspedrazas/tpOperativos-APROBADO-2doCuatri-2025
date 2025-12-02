@@ -28,7 +28,8 @@ t_list* tabla_file_tags_global;
 int puntero_clock = 0;
 
 
-bool finalizo;//para ver si una query tuvo error o solicitud de desalojo
+bool finalizo;//para ver si una query tuvo error o finalizo
+bool desalojar;//para ver si llego un desalojo
 
 void *conectar_master()
 {
@@ -130,6 +131,9 @@ void gestionar_master()
 
     while (1)
     {
+
+        log_info(logger,"Esperando codigo de operacion de MASTER");
+
         op_code codigo_operacion = recibir_codigo_operacion(conexion_master);
         log_info(logger, "op_code recibido de master: %d", codigo_operacion);
 
@@ -303,9 +307,19 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         exit(EXIT_FAILURE);
     }
 
+    desalojar = false;
+    finalizo = false;
+
+    pthread_t hilo_desalojo;
+    pthread_create(&hilo_desalojo, NULL, escuchar_desalojo, NULL);
+    
     char *linea = NULL;
     size_t len = 0;
     ssize_t read;
+
+    for(int i=0; i<query->pc_query; i++){   //esto mueve el puntero en caso de q el pc != 0 y solo lee pero no hace nada
+        getline(&linea, &len, archivo);
+    }
 
     while ((read = getline(&linea, &len, archivo)) != -1 && finalizo == 0) {
         if (read > 0 && linea[read - 1] == '\n') {
@@ -316,18 +330,32 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         procesar_instruccion(query, linea,files_query);
 
         //verificacion de solicitud de desalojo
-        op_code op_desalojo_master = recibir_desalojo_master(conexion_master);
-        if(op_desalojo_master == DESALOJAR_QUERY){
-            //TODO, hacer flush(llamar a la funcion)
+        if(desalojar == 1){ //osea llego desalojo
+            t_instruccion* instruccion = generar_instruccion(linea);
+            char* parametro1 = string_duplicate(instruccion->valor1);
+            char** file_tag = string_split(parametro1,":");
+            char* nombre_tag = string_array_pop(file_tag);
+            char* nombre_file = string_array_pop(file_tag);
+    
+            realizar_flush(query, nombre_file, nombre_tag);
+            
             log_info(logger, "## Query <%d>: Desalojada por pedido del Master", query->id_query);
+
             t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_DESALOJADA);
             agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));
             agregar_a_paquete(paquete_query_desalojada, &query->pc_query, sizeof(int));
             enviar_paquete(paquete_query_desalojada, conexion_master);
             eliminar_paquete(paquete_query_desalojada);
             finalizo=1;
+
+            string_array_destroy(file_tag);
+            free(parametro1);
+            free(nombre_tag);
+            free(nombre_file);
         }
     }
+    pthread_cancel(hilo_desalojo);
+    pthread_join(hilo_desalojo, NULL);
 
     // liberar el buffer que getline reservó
     free(linea);
@@ -335,23 +363,16 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
 }
 
 
-op_code recibir_desalojo_master(int conexion_master){
-    op_code cod_op;
-    int bytes = recv(conexion_master, &cod_op, sizeof(op_code), MSG_DONTWAIT);
+void* escuchar_desalojo(){
 
-    if (bytes > 0) {
-        return cod_op;  // Llego algo
-    } else if (bytes == 0) {
-        // conexión cerrada
-        return 0;
-    } else {
-        if (errno == EAGAIN || errno == EWOULDBLOCK) {
-            // No hay nada para leer
-            return -1;
-        } else {
-            perror("Error en recv");
-            return 0;
+    while (!finalizo) {
+        op_code codigo = recibir_codigo_operacion(conexion_master);
+        if (codigo == DESALOJAR_QUERY) {
+            desalojar = true;
+            break;
+        }else {
+            log_warning(logger, "Hilo escucha: Se recibio op_code inesperado o desconexion: %d", codigo);
         }
     }
-
+    return NULL;
 }

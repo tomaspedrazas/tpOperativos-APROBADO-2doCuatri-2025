@@ -134,7 +134,7 @@ t_file_tag_gestion* obtener_o_crear_file_tag_global(char* file, char* tag) {
     return ft;
 }
 
-t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t_query* query,int conexion_storage) {
+t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t_query* query,int conexion_storage,char* file,char* tag) {
     if (ft == NULL) return NULL;
 
     // 1) buscar o crear metadata de la página en el File:Tag
@@ -155,16 +155,23 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
         return pag;
     }
 
+    log_info(logger,"Query <%d>: - Memoria Miss - File: <%s> - Tag: <%s> - Pagina: <%d>",query->id_query,file,tag,nro_pagina);
+
     // 3) Necesitamos un frame: buscar uno libre
     int fidx = buscar_frame_libre();
 
     // 4) Si no hay frame libre, elegir víctima y liberarla
     if (fidx == -1) {
         fidx = seleccionar_victima();
+    
         if (fidx == -1) {
             // no pudimos obtener frame
             return NULL;
         }
+        log_info(logger,
+        "## Query %d: Se reemplaza la página <%s:%s>/<%d> por la <%s:%s><%d>",
+        query->id_query, tabla_frames[fidx].nombre_file, tabla_frames[fidx].tag, tabla_frames[fidx].pagina,
+        ft->nombre_file, ft->tag, nro_pagina);
 
         // Si la víctima está modificada => enviar a Storage
         if (tabla_frames[fidx].bit_modificado) {
@@ -195,6 +202,7 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
         }
 
         // limpiar metadata del frame (prepararlo para reutilizar)
+        log_info(logger, "Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s", query->id_query, fidx, tabla_frames[fidx].nombre_file, tabla_frames[fidx].tag);
         free(tabla_frames[fidx].nombre_file); tabla_frames[fidx].nombre_file = NULL;
         free(tabla_frames[fidx].tag); tabla_frames[fidx].tag = NULL;
         tabla_frames[fidx].ocupado = false;
@@ -229,6 +237,8 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
 
     // id_query lo dejamos en -1 o lo podés setear desde el caller si corresponde:
     // tabla_frames[fidx].id_query = id_del_query_actual; // opcional
+
+    log_info(logger, "Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s", query->id_query, fidx, nro_pagina, ft->nombre_file, ft->tag);
 
     pag->frame_asignado = fidx;
     pag->bit_presencia = true;

@@ -159,7 +159,7 @@ void crear_archivo_inicial_en_directorio_files(t_archivo* archivo_inicial,t_tag*
 
     char* ruta_destino_archivo = string_duplicate(ruta_tag_base_logical_blocks);
 
-    string_append(&ruta_destino_archivo,"/00000.dat");
+    string_append(&ruta_destino_archivo,"/000000.dat");
 
     crear_hard_link(ruta_del_primer_bloque,ruta_destino_archivo);
 

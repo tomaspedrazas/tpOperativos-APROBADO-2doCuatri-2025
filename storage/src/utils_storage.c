@@ -265,6 +265,11 @@ void* manejar_worker(void *arg) {
                     break;
                 }
 
+              free(nombre_file_a_truncar);
+
+              free(nombre_tag_a_truncar);
+
+
              break;
 
             case TAG_FILE:
@@ -317,6 +322,16 @@ void* manejar_worker(void *arg) {
 
                     break;
 
+                case 7:
+
+                    resultado_operacion_tag = TAG_YA_EXISTE_EN_ARCHIVO;
+
+                    send(socket_worker,&resultado_operacion_tag,sizeof(op_code),0);
+
+                    break;
+
+
+
                 case 4: 
 
                     resultado_operacion_tag = OK_OPERACION;
@@ -325,11 +340,18 @@ void* manejar_worker(void *arg) {
 
                     break;
 
+                
+
                 default:
 
                     break;
 
-                }       
+                }
+
+             free(nombre_file_origen);
+             free(nombre_tag_origen);
+             free(nombre_file_destino);
+             free(nombre_tag_destino);
                 
 
             break;
@@ -427,6 +449,10 @@ void* manejar_worker(void *arg) {
 
                 }
 
+                free(nombre_file_a_escribir);
+                free(nombre_tag_a_escribir);
+                free(contenido_a_escribir);
+
              break;
 
 
@@ -487,6 +513,9 @@ void* manejar_worker(void *arg) {
 
                 }
 
+                free(nombre_file_a_commitear);
+                free(nombre_tag_a_commitear);
+
             break;       
 
 
@@ -524,6 +553,8 @@ void* manejar_worker(void *arg) {
                     
                     send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
 
+
+
                     break;
 
                     case 3:
@@ -541,8 +572,6 @@ void* manejar_worker(void *arg) {
                     send(socket_worker,&resultado_operacion_read,sizeof(op_code),0);
 
                     break;
-
-
 
                     case 16:
 
@@ -631,7 +660,8 @@ void* manejar_worker(void *arg) {
 
                 }        
                 
-
+                free(nombre_file_a_eliminar);
+                free(nombre_tag_a_eliminar);
 
 
                 break;

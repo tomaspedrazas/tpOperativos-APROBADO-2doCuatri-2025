@@ -173,12 +173,12 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         char** bloques_fisicos_existentes_en_file_tag = metadata_a_leer->bloques_fisicos_asociados;
 
-        for (int i = 0; i < string_array_size(bloques_fisicos_existentes_en_file_tag); i++)
+        for (int i = 0; i < string_array_size(bloques_fisicos_existentes_en_file_tag) - cant_bloques_logicos_a_eliminar; i++)
         {
             
             string_append(&blocks,bloques_fisicos_existentes_en_file_tag[i]);
 
-            if (i != string_array_size(bloques_fisicos_existentes_en_file_tag) -1)
+            if (i != string_array_size(bloques_fisicos_existentes_en_file_tag) - cant_bloques_logicos_a_eliminar -1)
             {
                 
              string_append(&blocks,",");
