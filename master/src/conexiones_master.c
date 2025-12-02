@@ -232,7 +232,7 @@ void query_control_desconectado(int socket_cliente) {
         }
     }
 
-    // Buscar si hay un worker ejecutando una query de este control
+    // Buscar si hay un worker ejecutando la query de este control
     pthread_mutex_lock(&worker_mutex);
 
     int worker_index = -1;
@@ -250,16 +250,44 @@ void query_control_desconectado(int socket_cliente) {
 
     pthread_mutex_unlock(&worker_mutex);
 
+    // Si la query está en EXEC, desalojar
     if (worker_index != -1 && query_en_ejecucion != NULL) {
-        // La query está en EXEC, enviar orden de desalojo al worker
         log_info(logger, "Query %d estaba en EXEC en Worker %d, se solicita desalojo por desconexión del Query Control",
                  query_en_ejecucion->id_query, array_workers[worker_index].identificador);
 
         // Enviar mensaje de desalojo al worker
-        t_paquete* paquete = crear_paquete(DESALOJAR_QUERY);
-        agregar_a_paquete(paquete, &query_en_ejecucion->id_query, sizeof(int));
-        enviar_paquete(paquete, array_workers[worker_index].socket);
-        eliminar_paquete(paquete);
+        t_paquete* paquete_desalojo = crear_paquete(DESALOJAR_QUERY);
+        enviar_paquete(paquete_desalojo, array_workers[worker_index].socket);
+        eliminar_paquete(paquete_desalojo);
+
+        log_info(logger, "Señal de desalojo enviada al Worker %d", array_workers[worker_index].identificador);
+
+        // Recibir PC del worker
+        op_code cod_op = recibir_codigo_operacion(array_workers[worker_index].socket);
+        if (cod_op != FINALIZACION_QUERY_DESALOJADA) {
+            log_error(logger, "Error: Se esperaba FINALIZACION_QUERY_DESALOJADA tras desalojo por desconexión, se recibió %d", cod_op);
+        } else {
+            // Recibir el tamaño del buffer
+            size_t buffer_size;
+            recv(array_workers[worker_index].socket, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+            // Recibir el PC (lo descartamos porque la query va a EXIT)
+            uint32_t pc_recibido;
+            recv(array_workers[worker_index].socket, &pc_recibido, sizeof(uint32_t), MSG_WAITALL);
+
+        // Cambiar estado de la query a EXIT
+        actualizar_estado_query(query_en_ejecucion->id_query, EXIT);
+
+        // Guardar el id y prioridad para el log obligatorio
+        if (query_a_cancelar == NULL) {
+            query_a_cancelar = query_en_ejecucion;
+        }
+
+        // Liberar el worker
+        liberar_worker(worker_index);
+
+        // LOG OBLIGATORIO MASTER 7
+        log_info(logger, "## Se desaloja la Query %d del Worker %d", query_en_ejecucion->id_query, array_workers[worker_index].identificador);
     }
 
     // Cerrar el socket del control
@@ -267,4 +295,5 @@ void query_control_desconectado(int socket_cliente) {
 
     // LOG OBLIGATORIO MASTER 3
     log_info(logger, "## Se desconecta un Query Control. Se finaliza la Query %d con prioridad %d. Nivel multiprocesamiento %d", query_a_cancelar->id_query, query_a_cancelar->prioridad, cantidad_workers);
+}
 }

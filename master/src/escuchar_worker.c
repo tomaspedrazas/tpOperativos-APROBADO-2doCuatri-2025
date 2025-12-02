@@ -51,6 +51,9 @@ void *manejar_worker(void *arg)
                 worker_info_t info = obtener_info_worker(socket_cliente);
                 if (info.worker_index == -1) break;
 
+                // LOG OBLIGATORIO MASTER 9
+                log_info(logger,"## Se terminó la Query %d en el Worker %d", finalizado_info.id_query, info.worker_index);
+
                 liberar_worker(info.worker_index);
 
                 reenviar_finalizacion_ok_a_control(info.socket_control, finalizado_info);
@@ -74,6 +77,10 @@ void *manejar_worker(void *arg)
                         info.query_id, info.worker_index);
 
                 reenviar_read_data_a_control(info.socket_control, info.query_id, cadena);
+
+                // LOG OBLIGATORIO MASTER 10
+                log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", info.query_id, info.worker_index);
+
                 break;
             }
 

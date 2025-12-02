@@ -52,6 +52,10 @@ void* manejar_query_control(void *arg)
             log_info(logger, "La longitud del path: %d", query->longitud_path);
             log_info(logger, "El path: %s", query->path_query);
 
+            // LOG OBLIGATORIO MASTER 1
+            log_info(logger, "## Se conecta un Query Control para ejecutar la Query %s con prioridad %d - Id asignado: %d. Nivel multiprocesamiento %d”",
+                     query->path_query, query->pc_query, query->id_query, cantidad_workers);
+
             agregar_query_a_cola(query);
             break;
 
@@ -83,6 +87,9 @@ void registrar_worker(int socket_cliente)
         pthread_mutex_unlock(&worker_mutex);
         
         marcar_worker_como_desocupado(worker_index);
+
+        // LOG OBLIGATORIO MASTER 2
+        log_info(logger, "## Se conecta el Worker %d - Cantidad total de Workers: %d", identificador, cantidad_workers);
 
     }
     else
@@ -236,7 +243,7 @@ void enviar_query_a_worker(int worker_index, t_query *query) {
     // Enviar el paquete al worker
     enviar_paquete_query(worker_index, query);
 
-    // LOG OBLIGATORIO MASTER 1
+    // LOG OBLIGATORIO MASTER 5
     log_info(logger, "## Se envía la query %d al Worker %d", query->id_query, array_workers[worker_index].identificador);
 }
 
@@ -364,11 +371,6 @@ void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
     cola_queries.queries_pendientes[id_query]->estado = nuevo_estado;
     pthread_mutex_unlock(&cola_queries.mutex);
     log_info(logger, "Se actualizó el estado del query %d a %d", id_query, nuevo_estado);
-    if (nuevo_estado == EXIT) {
-        // LOG OBLIGATORIO MASTER 5
-        // TODO: Agregar el id del worker
-        log_info(logger,"## Se terminó la Query %d en el Worker ?", id_query);
-    }
 }
 
 // Helper

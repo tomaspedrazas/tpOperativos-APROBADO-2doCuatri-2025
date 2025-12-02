@@ -114,6 +114,15 @@ void* prioridades() {
             if (query->prioridad < menor_prioridad_en_ejecucion) {
                 // Desalojar
                 desalojar_worker(worker_con_menor_prioridad, query);
+
+                // LOG OBLIGATORIO MASTER 6
+                log_info(logger, "## Se desaloja la Query %d (%d) y comienza a ejecutar la Query %d (%d) en el Worker %d",
+                         array_workers[worker_con_menor_prioridad].query_actual->id_query,
+                         array_workers[worker_con_menor_prioridad].query_actual->prioridad,
+                         query->id_query,
+                         query->prioridad,
+                         worker_con_menor_prioridad);
+
                 pthread_mutex_unlock(&exec_tracking_mutex);
             } else {
                 pthread_mutex_unlock(&exec_tracking_mutex);

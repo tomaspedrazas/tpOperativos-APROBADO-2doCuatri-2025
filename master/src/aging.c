@@ -17,8 +17,8 @@ void aging(){
             t_query* query = cola_queries.queries_pendientes[i];
             if (query->estado == READY && query->prioridad > 0){
                 query->prioridad--;
-                log_trace(logger, "Aging aplicado a la query %d, nueva prioridad: %d", 
-                         query->id_query, query->prioridad);
+                // LOG OBLIGATORIO MASTER 8
+                log_info(logger, "##%d Cambio de prioridad: %d - %d",i, query->prioridad + 1, query->prioridad);
             }
         }
         pthread_mutex_unlock(&cola_queries.mutex);
