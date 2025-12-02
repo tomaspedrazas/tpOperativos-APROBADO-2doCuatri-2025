@@ -8,7 +8,6 @@
 #include <semaphore.h>
 #include <utils_master.h>
 
-
 extern cola_queries_t cola_queries;
 extern worker array_workers[];
 extern sem_t semaforo_workers_desocupados;

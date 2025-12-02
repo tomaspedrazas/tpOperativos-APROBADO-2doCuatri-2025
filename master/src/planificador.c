@@ -92,36 +92,41 @@ void* prioridades() {
 
     while (1) {
         sem_wait(&semaforo_queries);  // Hay query en cola
-
+        
         pthread_mutex_lock(&cola_queries.mutex);
         t_query *query = obtener_query_mayor_prioridad();
-
-        // Si hay worker disponible, enviar directamente
-        if (hay_worker_disponible()) {
-            remover_query_de_cola(query);
+        
+        if (!query) {
             pthread_mutex_unlock(&cola_queries.mutex);
-
+            continue;
+        }
+        
+        remover_query_de_cola(query);
+        pthread_mutex_unlock(&cola_queries.mutex);
+        
+        // Decidir si ejecutar directamente o desalojar
+        if (hay_worker_disponible()) {
             int worker_idx = encontrar_worker_disponible();
             enviar_query_a_worker(worker_idx, query);
-        }
-        // Si todos ocupados, verificar desalojo
-        else {
+        } else {
             pthread_mutex_lock(&exec_tracking_mutex);
-
+            
             if (query->prioridad < menor_prioridad_en_ejecucion) {
                 // Desalojar
-                remover_query_de_cola(query);
-                pthread_mutex_unlock(&cola_queries.mutex);
-
                 desalojar_worker(worker_con_menor_prioridad, query);
                 pthread_mutex_unlock(&exec_tracking_mutex);
             } else {
-                // No desalojar, esperar
-                pthread_mutex_unlock(&cola_queries.mutex);
                 pthread_mutex_unlock(&exec_tracking_mutex);
+                
+                // Volver a encolar la query porque no pudimos ejecutarla
+                pthread_mutex_lock(&cola_queries.mutex);
+                agregar_query_a_cola(query);
+                pthread_mutex_unlock(&cola_queries.mutex);
+                
+                sem_post(&semaforo_queries);  // Restaurar semáforo
+                
                 // Esperar a que se libere un worker
                 sem_wait(&semaforo_workers_desocupados);
-                sem_post(&semaforo_queries);  // Re-señalizar para reintentar
             }
         }
     }
