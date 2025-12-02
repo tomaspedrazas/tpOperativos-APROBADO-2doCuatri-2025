@@ -234,12 +234,16 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
         string_append(&blocks_a_actualizar,"[");
 
+        log_info(logger,"La cantidad de numeros dentro del metadata.config del FILE:TAG %s:%s es %d",nombre_archivo,nombre_tag,string_array_size(bloques_fisicos_asociados));
+
         for(int i=0;i<string_array_size(bloques_fisicos_asociados);i++){
 
          char* ruta_bloque_logico = string_duplicate(ruta_directorio_bloques_logicos);
          
          string_append(&ruta_bloque_logico,"/");
          string_append(&ruta_bloque_logico,nombre_bloque_logico(i));
+
+         log_info(logger,"La ruta del bloque logico a leer es  %s",ruta_bloque_logico);
 
          void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
         

@@ -131,6 +131,9 @@ void gestionar_master()
 
     while (1)
     {
+
+        log_info(logger,"Esperando codigo de operacion de MASTER");
+
         op_code codigo_operacion = recibir_codigo_operacion(conexion_master);
         log_info(logger, "op_code recibido de master: %d", codigo_operacion);
 
