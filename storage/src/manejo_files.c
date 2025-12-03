@@ -190,8 +190,6 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             log_info(logger,"Se busca bloque fisico nuevo para escribir y marcar en bitmap el bloque ocupado");
 
-            log_info(logger,"La ruta del bitmap a recorrer para el WRITE es %s",ruta_bitmap);
-
             int bloque_fisico = obtener_primer_bloque_libre(ruta_bitmap,cantidad_bloques);
 
             if(bloque_fisico == -2){
@@ -429,8 +427,6 @@ void agregar_bloque_a_metadata_config(char* ruta_metadata, int nuevo_bloque,int 
         for(int i=0; i<	string_array_size(bloques_fisicos_asociados);i++){
 
             char* valor_a_incluir = bloques_fisicos_asociados[i];
-
-            log_info(logger,"El bloque fisico a incluir en el array en la posicion %d es %s",i,valor_a_incluir);
 
             if (i != numero_bloque_logico && i != string_array_size(bloques_fisicos_asociados) -1)
             {

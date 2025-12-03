@@ -120,11 +120,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
          string_append(&ruta_bloque_logico,nombre_bloque_logico(iterador));
 
 
-            log_info(logger,"El bloque logico %d apunta al bloque fisico %s",iterador,bloques_fisicos_asociados[0]);
-
             char* value_a_incluir_en_config = formatear_block(bloques_fisicos_asociados[0]);
-
-            log_info(logger,"EL valor de la ruta del bloque logico a leer es %s",ruta_bloque_logico);
 
             void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
 
@@ -141,11 +137,7 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
 
                 char* numero_bloque_fisico_a_incorporar = string_substring(bloque_fisico,5,4);
 
-                log_info(logger,"El valor como char* del bloque fisico que debe asociarse al FILE:TAG es %s",numero_bloque_fisico_a_incorporar);
-
                 int numero_bloque_fisico_a_asociar_a_file_tag = atoi(numero_bloque_fisico_a_incorporar);
-
-                log_info(logger,"El bloque fisico que se debe asociar al FILE:TAG ya que tiene el mismo contenido es %d",numero_bloque_fisico_a_asociar_a_file_tag);
 
                 // Elimino hard_link de Bloque Logico a Bloque Fisico actual
                 
@@ -242,8 +234,6 @@ int commit_tag(char* nombre_archivo,char* nombre_tag, int id_query,int retardo_a
          
          string_append(&ruta_bloque_logico,"/");
          string_append(&ruta_bloque_logico,nombre_bloque_logico(i));
-
-         log_info(logger,"La ruta del bloque logico a leer es  %s",ruta_bloque_logico);
 
          void* contenido_bloque_logico = leer_bloque_logico(ruta_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
         

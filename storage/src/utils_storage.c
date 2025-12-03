@@ -1134,55 +1134,70 @@ void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_e
     void* stream = paquete->buffer->stream;
     int offset = 0;
 
+    // --- NOMBRE FILE ---
     int nombre_archivo_len;
-    memcpy(&nombre_archivo_len, stream + offset,sizeof(int));
+    memcpy(&nombre_archivo_len, stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    char* nombre_archivo = malloc(nombre_archivo_len + 1);;
-    memcpy(nombre_archivo, stream + offset,nombre_archivo_len);
+    char* nombre_archivo = malloc(nombre_archivo_len + 1);
+    memcpy(nombre_archivo, stream + offset, nombre_archivo_len);
+    nombre_archivo[nombre_archivo_len] = '\0';
     offset += nombre_archivo_len;
 
-    log_info(logger,"Se recibio el nombre de archivo %s de longitud %d",nombre_archivo,nombre_archivo_len);
+    log_info(logger,"Se recibio el nombre de archivo %s de longitud %d", nombre_archivo, nombre_archivo_len);
 
+
+    // --- NOMBRE TAG ---
     int nombre_tag_len;
-    memcpy(&nombre_tag_len, stream + offset,sizeof(int));
+    memcpy(&nombre_tag_len, stream + offset, sizeof(int));
     offset += sizeof(int);
 
     char* nombre_tag = malloc(nombre_tag_len + 1);
-    memcpy(nombre_tag, stream + offset,nombre_tag_len);
+    memcpy(nombre_tag, stream + offset, nombre_tag_len);
+    nombre_tag[nombre_tag_len] = '\0';
     offset += nombre_tag_len;
 
-    log_info(logger,"Se recibio el nombre del tag %s de longitud %d y el offset es %d",nombre_tag,nombre_tag_len,offset);
+    log_info(logger,"Se recibio el nombre del tag %s de longitud %d y el offset es %d",
+             nombre_tag, nombre_tag_len, offset);
 
 
-
-    memcpy(numero_bloque_logico,stream + offset,sizeof(int));
+    // --- BLOQUE LÓGICO ---
+    memcpy(numero_bloque_logico, stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    log_info(logger,"Se recibio el numero del bloque logico %d a leer del FILE:TAG",*numero_bloque_logico);
+    log_info(logger,"Se recibio el numero del bloque logico %d a leer del FILE:TAG",
+             *numero_bloque_logico);
 
+
+    // --- CONTENIDO ---
     int contenido_len;
-    memcpy(&contenido_len,stream + offset,sizeof(int));
+    memcpy(&contenido_len, stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    void* contenido = malloc(contenido_len + 1);
-    memcpy(contenido,stream + offset,contenido_len);
+    void* contenido = malloc(contenido_len);
+    memcpy(contenido, stream + offset, contenido_len);
     offset += contenido_len;
 
-    log_info(logger,"Se recibio el contenido  %s a escribir en el FILE:TAG",(char*) contenido);
+    log_info(logger,"Se recibio contenido de tamaño %d (binario)", contenido_len);
 
-    memcpy(query_id,stream + offset,sizeof(int));
+
+    // --- QUERY ID ---
+    memcpy(query_id, stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    log_info(logger,"Se recibio el Query id %d desde WORKER para el WRITE_FILE",*query_id);
+    log_info(logger,"Se recibio el Query id %d desde WORKER para el WRITE_FILE", *query_id);
 
-    *nombre_file_a_escribir = string_duplicate(nombre_archivo);
-    *nombre_tag_a_escribir = string_duplicate(nombre_tag);
-    *contenido_a_escribir = string_duplicate(contenido);
 
-    free(nombre_archivo);
-    free(nombre_tag);
-    free(contenido);
+    // --- Asignación hacia afuera ---
+    *nombre_file_a_escribir = nombre_archivo;
+    *nombre_tag_a_escribir = nombre_tag;
+    *contenido_a_escribir = contenido;
+
+
+    // --- Limpieza controlada ---
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
 
 
 }
