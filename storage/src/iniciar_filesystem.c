@@ -65,6 +65,12 @@ void iniciar_filesystem(){
 
     if(fresh_start_booleano == true){
 
+        //Se eliminan los archivos si existiesen
+
+        eliminar_archivos_existentes(ruta_archivo_bitmap,ruta_archivo_hash_index,ruta_archivo_bloques_fisicos,ruta_archivo_files);
+
+        // Se generan los nuevos archivos 
+
         armar_archivo_bitmap_nuevo();
 
         armar_archivo_hash_index_nuevo();
@@ -224,6 +230,78 @@ void armar_directorio_files(){
     printf("Se genero la ruta files para guardar los archivos \n");
 
 
+}
+
+int borrar_directorio_recursivo(char *path) {
+    DIR *dir = opendir(path);
+    if (!dir) {
+        // Si no existe, no es un error grave
+        return errno == ENOENT ? 0 : -1;
+    }
+
+    struct dirent *entry;
+    char ruta_completa[4096];
+
+    while ((entry = readdir(dir)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 ||
+            strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+
+        snprintf(ruta_completa, sizeof(ruta_completa), "%s/%s", path, entry->d_name);
+
+        struct stat st;
+        stat(ruta_completa, &st);
+
+        if (S_ISDIR(st.st_mode)) {
+            // Recursión para subdirectorios
+            borrar_directorio_recursivo(ruta_completa);
+        }
+
+        // Borrar archivo o directorio vacío
+        if (remove(ruta_completa) != 0) {
+            perror("Error eliminando archivo o directorio");
+        }
+    }
+
+    closedir(dir);
+
+    // Finalmente eliminamos el directorio raíz
+    if (rmdir(path) != 0) {
+        perror("Error eliminando directorio raíz");
+        return -1;
+    }
+
+    return 0;
+}
+
+
+void eliminar_archivos_existentes(char* ruta_bitmap,char* ruta_hash_index,char* ruta_blocks,char* ruta_files) 
+{
+
+    log_info(logger,"Eliminando filesystem anterior...\n");
+
+    // Borrar archivo bitmap.binvoid eliminar_archivos_existentes(char* ruta_bitmap,char* ruta_hash_index,char* ruta_blocks,char* ruta_files) 
+    if (remove(ruta_bitmap) == 0) {
+        log_info(logger,"Eliminado: %s\n", ruta_bitmap);
+    }
+
+    // Borrar archivo blocks_hash_index.config
+    if (remove(ruta_hash_index) == 0) {
+        log_info(logger,"Eliminado: %s\n", ruta_hash_index);
+    }
+
+    // Borrar directorio physical_blocks y sus archivos
+    if (borrar_directorio_recursivo(ruta_blocks) == 0) {
+        log_info(logger,"Eliminado directorio: %s\n", ruta_blocks);
+    }
+
+    // Borrar directorio files y su contenido
+    if (borrar_directorio_recursivo(ruta_files) == 0) {
+        log_info(logger,"Eliminado directorio: %s\n", ruta_files);
+    }
+
+    log_info(logger,"FileSystem eliminado con éxito.\n");
 }
 
 
