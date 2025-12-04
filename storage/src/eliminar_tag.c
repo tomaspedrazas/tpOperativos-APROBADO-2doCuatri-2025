@@ -61,7 +61,7 @@ int eliminar_file_tag(char* nombre_file_a_eliminar,char* nombre_tag_a_eliminar,i
 
         eliminar_hard_link(ruta_bloque_logico);
 
-        log_info(logger,"Se elimino el hard_link del bloque logico %d que esta asociado",i);
+        log_info(logger,"##<%d> - <%s>:<%s> Se eliminó el hard link del bloque lógico <%d> al bloque físico <%d>",query_id,nombre_file_a_eliminar,nombre_tag_a_eliminar,i,atoi(bloque_fisico_asociado));
 
         //Chequeo si es el bloque fisico ya no tiene hard_link asociados, en caso que no tenga lo marco libre en el bitmap
 
