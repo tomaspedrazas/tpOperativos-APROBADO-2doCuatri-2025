@@ -8,7 +8,6 @@ void iniciar_planificador()
 
     pthread_create(&hilo_planificador, NULL, planificador, 0);
 
-    log_info(logger, "Planificador finalizado");
 }
 
 void *planificador(void *arg)
@@ -56,8 +55,6 @@ void* fifo() {
             // Enviar query al worker
             enviar_query_a_worker(worker_index, query);
 
-            // Liberar memoria del query
-            free(query);
         }
         else
         {

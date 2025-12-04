@@ -53,7 +53,7 @@ void* manejar_query_control(void *arg)
             log_info(logger, "El path: %s", query->path_query);
 
             // LOG OBLIGATORIO MASTER 1
-            log_info(logger, "## Se conecta un Query Control para ejecutar la Query %s con prioridad %d - Id asignado: %d. Nivel multiprocesamiento %d”",
+            log_info(logger, "## Se conecta un Query Control para ejecutar la Query %s con prioridad %d - Id asignado: %d. Nivel multiprocesamiento %d",
                      query->path_query, query->pc_query, query->id_query, cantidad_workers);
 
             agregar_query_a_cola(query);
@@ -293,10 +293,20 @@ void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_in
 void liberar_worker(int worker_index){
     // Proteger modificación del worker
     pthread_mutex_lock(&worker_mutex);
+    t_query* query_a_liberar = array_workers[worker_index].query_actual;
     array_workers[worker_index].ocupado = false;
     array_workers[worker_index].query_actual = NULL;
     pthread_mutex_unlock(&worker_mutex);
-    
+
+    // Liberar la memoria de la query
+    if (query_a_liberar != NULL) {
+        if (query_a_liberar->path_query != NULL) {
+            free(query_a_liberar->path_query);
+        }
+        free(query_a_liberar);
+        log_trace(logger, "Query liberada de la memoria");
+    }
+
     // Actualizar métricas para algoritmo de prioridades
     pthread_mutex_lock(&exec_tracking_mutex);
     if (worker_con_menor_prioridad == worker_index) {
@@ -305,7 +315,7 @@ void liberar_worker(int worker_index){
     } else {
         pthread_mutex_unlock(&exec_tracking_mutex);
     }
-    
+
     // Marcar como desocupado
     marcar_worker_como_desocupado(worker_index);
 }
@@ -367,29 +377,55 @@ int buscar_worker_por_socket(int socket) {
 }
 
 void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
+    // Buscar la query en la cola de pendientes
     pthread_mutex_lock(&cola_queries.mutex);
-    cola_queries.queries_pendientes[id_query]->estado = nuevo_estado;
+    bool encontrada = false;
+    for (int i = 0; i < cola_queries.count; i++) {
+        if (cola_queries.queries_pendientes[i]->id_query == id_query) {
+            cola_queries.queries_pendientes[i]->estado = nuevo_estado;
+            encontrada = true;
+            break;
+        }
+    }
     pthread_mutex_unlock(&cola_queries.mutex);
-    log_info(logger, "Se actualizó el estado del query %d a %d", id_query, nuevo_estado);
+
+    // Si no está en la cola, buscar en los workers
+    if (!encontrada) {
+        pthread_mutex_lock(&worker_mutex);
+        for (int i = 0; i < cantidad_workers; i++) {
+            if (array_workers[i].query_actual != NULL &&
+                array_workers[i].query_actual->id_query == id_query) {
+                array_workers[i].query_actual->estado = nuevo_estado;
+                encontrada = true;
+                break;
+            }
+        }
+        pthread_mutex_unlock(&worker_mutex);
+    }
+
+    if (encontrada) {
+        log_info(logger, "Se actualizó el estado del query %d a %d", id_query, nuevo_estado);
+    } else {
+        log_warning(logger, "No se encontró la query %d para actualizar su estado a %d", id_query, nuevo_estado);
+    }
 }
 
 // Helper
 worker_info_t obtener_info_worker(int socket_cliente) {
     worker_info_t info = {-1, -1, -1};
-    
-    pthread_mutex_lock(&worker_mutex);
-    
+
     int worker_index = buscar_worker_por_socket(socket_cliente);
     if (worker_index == -1) {
         log_error(logger, "No se encontró el worker para el socket %d", socket_cliente);
-        pthread_mutex_unlock(&worker_mutex);
         return info;
     }
-    
+
+    pthread_mutex_lock(&worker_mutex);
+
     info.worker_index = worker_index;
     info.socket_control = array_workers[worker_index].query_actual->socket_control;
     info.query_id = array_workers[worker_index].query_actual->id_query;
-    
+
     pthread_mutex_unlock(&worker_mutex);
     return info;
 }

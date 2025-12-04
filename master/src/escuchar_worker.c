@@ -71,7 +71,10 @@ void *manejar_worker(void *arg)
                 }
 
                 worker_info_t info = obtener_info_worker(socket_cliente);
-                if (info.worker_index == -1) break;
+                if (info.worker_index == -1) {
+                    log_error(logger, "No se encontró worker_index para socket %d", socket_cliente);
+                    break;
+                }
 
                 log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control",
                         info.query_id, info.worker_index);
@@ -189,7 +192,14 @@ char** recibir_read_data(int socket_cliente) {
     memcpy(&tamanio_cadena, buffer + offset, sizeof(int));
     offset += sizeof(int);
 
-    char** cadena = malloc(tamanio_cadena);
+    char** cadena = malloc(sizeof(char*));
+    if (cadena == NULL) {
+        log_error(logger, "Error al asignar memoria para cadena");
+        free(buffer);
+        return NULL;
+    }
+
+    *cadena = malloc(tamanio_cadena);
     if (*cadena == NULL) {
         log_error(logger, "Error al asignar memoria para la cadena");
         free(buffer);

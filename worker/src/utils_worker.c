@@ -376,3 +376,14 @@ void* escuchar_desalojo(){
     }
     return NULL;
 }
+
+void enviar_resultado_read_a_master(t_query* query, void* buffer, int bytes_a_leer){
+    t_paquete* paquete = crear_paquete(READ_COMPLETADO);
+
+    agregar_a_paquete(paquete, &query->id_query, sizeof(int));
+    agregar_a_paquete(paquete, &bytes_a_leer, sizeof(int));
+    agregar_a_paquete(paquete, buffer, bytes_a_leer);
+
+    enviar_paquete(paquete, conexion_master);
+    eliminar_paquete(paquete);
+}

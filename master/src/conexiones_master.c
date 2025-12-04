@@ -97,6 +97,7 @@ op_code recibir_codigo_operacion_worker_a_master(int socket)
     int bytes = recv_safe(socket, &cod_op, sizeof(op_code));
 
     if (bytes <= 0) {
+        log_trace(logger, "Detectada desconexión del worker (socket %d)", socket);
         worker_desconectado(socket);
         return -1;
     }

@@ -243,6 +243,11 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         log_info(logger, "Query %d: Acción: LEER - Dirección Física: %p - Valor: %s", query->id_query, direccion_fisica_inicial, buffer);
         
         log_info(logger, "## Query %d: - Instrucción realizada: READ", query->id_query);
+
+        log_trace(logger, "Reenviando lectura a Master");
+
+        enviar_resultado_read_a_master(query, buffer, bytes_a_leer);
+
         query->pc_query += 1;
 
         free(buffer);
