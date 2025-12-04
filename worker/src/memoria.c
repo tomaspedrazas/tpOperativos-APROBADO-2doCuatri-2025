@@ -239,6 +239,7 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
     // tabla_frames[fidx].id_query = id_del_query_actual; // opcional
 
     log_info(logger, "Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s", query->id_query, fidx, nro_pagina, ft->nombre_file, ft->tag);
+    log_info(logger,"Query <%d>: - Memoria Add - File: - Tag: - Pagina: <%d> - Marco: <%d>",query->id_query,nro_pagina,fidx);
 
     pag->frame_asignado = fidx;
     pag->bit_presencia = true;

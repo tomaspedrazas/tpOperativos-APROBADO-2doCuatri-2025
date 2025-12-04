@@ -576,7 +576,7 @@ bool enviar_write_a_storage(char* file,char* tag,int nro_pagina,void* buffer,int
 
     agregar_a_paquete(paquete_con_write_a_enviar,&len_tag,sizeof(int));
 
-    agregar_a_paquete(paquete_con_write_a_enviar,tag,len_file);
+    agregar_a_paquete(paquete_con_write_a_enviar,tag,len_tag);
 
 
     //Agrego numero de pagina a paquete

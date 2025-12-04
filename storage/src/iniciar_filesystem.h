@@ -25,7 +25,9 @@ void armar_archivo_hash_index_nuevo();
 void armar_directorio_bloques_fisico();
 void armar_directorio_files();
 
+void eliminar_archivos_existentes(char* ruta_bitmap,char* ruta_hash_index,char* ruta_blocks,char* ruta_files);
 
+int borrar_directorio_recursivo(char *path);
 
 
 #endif
