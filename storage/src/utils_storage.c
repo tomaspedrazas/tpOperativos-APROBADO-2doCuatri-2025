@@ -581,8 +581,6 @@ void* manejar_worker(void *arg) {
 
                     enviar_paquete(paquete_read,socket_worker);
 
-                    log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
-
 
                     break;
 

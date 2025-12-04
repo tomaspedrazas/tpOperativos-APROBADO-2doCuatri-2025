@@ -211,6 +211,21 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             // 1) Garantiza que la página exista y esté cargada
             t_pagina* pag = obtener_o_crear_pagina_global(ft, num_pag,query,conexion_storage, archivo_a_escribir,tag_a_escribir);
 
+            if (pag == NULL)
+            {
+                op_code cod_respuesta_storage = LECTURA_POR_FUERA_FILE_TAG;
+                log_info(logger, "## Query <%d>: Desalojada por error en STORAGE", query->id_query);
+                t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_ERROR);
+                agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));
+                agregar_a_paquete(paquete_query_desalojada, &query->pc_query, sizeof(int));
+                agregar_a_paquete(paquete_query_desalojada, &cod_respuesta_storage, sizeof(op_code));
+                enviar_paquete(paquete_query_desalojada, conexion_master);
+                eliminar_paquete(paquete_query_desalojada);
+                finalizo = 1;
+                break;
+            }
+            
+
             int offset = (num_pag == pagina_inicial) ? offset_inicial : 0;
             int espacio_disp = tam_pagina - offset;
 
@@ -240,6 +255,10 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             leido += leer_ahora;
         }
 
+        if (finalizo != 1)
+        {
+            /* code */
+
         log_info(logger, "Query %d: Acción: LEER - Dirección Física: %p - Valor: %s", query->id_query, direccion_fisica_inicial, buffer);
         
         log_info(logger, "## Query %d: - Instrucción realizada: READ", query->id_query);
@@ -253,7 +272,23 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         free(archivo_a_escribir);
         string_array_destroy(file_tag);
 
-        break;
+      }
+
+      else
+      {
+        free(buffer);
+        free(parametro1);
+        free(direccion_base);
+        //free(cantidad);
+        free(tag_a_escribir);
+        free(archivo_a_escribir);
+        string_array_destroy(file_tag);
+
+      }
+
+      break;
+    
+        
     }
     case TAG:{
         char *parametro1 = strdup(instruccion->valor1);
