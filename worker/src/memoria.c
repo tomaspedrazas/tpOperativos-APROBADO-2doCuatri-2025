@@ -222,6 +222,11 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
         // inicializamos el frame en cero para evitar leer basura.
         memset(destino, 0, tam_pagina);
         // no consideramos esto un error fatal: la página queda en memoria inicializada a 0
+
+        pag = NULL;
+        
+        return pag;
+        //SE DEBE ENVIAR UNA ORDEN DE DESALOJO DE LA QUERY A MASTER
     }
 
     // 6) actualizar metadata de frame y de página
