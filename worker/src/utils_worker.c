@@ -129,54 +129,54 @@ void gestionar_master()
 
     log_info(logger, "Se envio el identificador %d al Master", numero_a_enviar);
 
-    while (1)
+
+while (1)
+{
+    log_info(logger,"Esperando codigo de operacion de MASTER");
+
+    op_code codigo_operacion = recibir_codigo_operacion(conexion_master);
+
+    log_info(logger, "op_code recibido de master: %d", codigo_operacion);
+
+    switch (codigo_operacion)
     {
-
-        log_info(logger,"Esperando codigo de operacion de MASTER");
-
-        op_code codigo_operacion = recibir_codigo_operacion(conexion_master);
-        log_info(logger, "op_code recibido de master: %d", codigo_operacion);
-
-        switch (codigo_operacion)
-        {
         case ENVIAR_QUERY_MASTER_WORKER:
-            t_query *query_recibida;
-            query_recibida = recibir_query_de_master(conexion_master);
+        {
+            t_query* query_recibida = recibir_query_de_master(conexion_master);
 
-            log_info(logger, "## Query %d: Se recibe la Query. El path de operaciones es: %s", query_recibida->id_query, query_recibida->path_query);
+            log_info(logger, "## Query %d recibida, path: %s", query_recibida->id_query, query_recibida->path_query);
+
+            desalojar = false;
             finalizo = false;
 
-            t_gestion_query *files_de_query = obtener_o_crear_tabla_query(query_recibida->id_query); //Se agrega la tabla para la Query recibida
-            
+            t_gestion_query* tabla_query = obtener_o_crear_tabla_query(query_recibida->id_query);
 
-            gestionar_query(query_recibida,files_de_query);
+            gestionar_query(query_recibida, tabla_query);
 
-
-            
-            log_info(logger, "Se le envia al MASTER aviso de finalizacion de la Query ID: %d", query_recibida->id_query);
-
-            if(finalizo == 0){  //en caso que no se termine ni por error, desalojo o END(no deberia entrar nunca aca)
+            if (!desalojar && !finalizo)
+            {
                 t_paquete* paquete = crear_paquete(FINALIZACION_QUERY_OK);
-            
                 agregar_a_paquete(paquete, &query_recibida->id_query, sizeof(int));
                 agregar_a_paquete(paquete, &query_recibida->pc_query, sizeof(int));
-            
                 enviar_paquete(paquete, conexion_master);
-
                 eliminar_paquete(paquete);
-
-                log_info(logger, "Se le envia al MASTER aviso de finalizacion de la Query ID: %d", query_recibida->id_query);
             }
+
             free(query_recibida);
             break;
-            
-        default:
-            log_warning(logger, "Se esperaba ENVIAR_PATH_MASTER_WORKER, se recibió op_code: %d", codigo_operacion);
-            return;
         }
-    }
 
-    return;
+        case DESALOJAR_QUERY:
+        {
+            desalojar = true;
+            log_warning(logger, "Master pidió desalojo");
+            break;
+        }
+
+        default:
+            log_warning(logger, "Opcode inesperado recibido de Master: %d", codigo_operacion);
+            break;
+    }
 }
 
 char *recibir_path_query_de_master(int conexion_master){
@@ -306,13 +306,7 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         perror("Error al abrir el archivo.");
         exit(EXIT_FAILURE);
     }
-
-    desalojar = false;
-    finalizo = false;
-
-    pthread_t hilo_desalojo;
-    pthread_create(&hilo_desalojo, NULL, escuchar_desalojo, NULL);
-    
+  
     char *linea = NULL;
     size_t len = 0;
     ssize_t read;
@@ -330,49 +324,41 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         procesar_instruccion(query, linea,files_query);
 
         //verificacion de solicitud de desalojo
-        if(desalojar == 1){ //osea llego desalojo
-            t_instruccion* instruccion = generar_instruccion(linea);
-            char* parametro1 = string_duplicate(instruccion->valor1);
-            char** file_tag = string_split(parametro1,":");
-            char* nombre_tag = string_array_pop(file_tag);
-            char* nombre_file = string_array_pop(file_tag);
-    
-            realizar_flush(query, nombre_file, nombre_tag);
-            
-            log_info(logger, "## Query <%d>: Desalojada por pedido del Master", query->id_query);
+    if (desalojar){
+        log_info(logger, "## Query <%d> desalojada por Master", query->id_query);
 
-            t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_DESALOJADA);
-            agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));
-            agregar_a_paquete(paquete_query_desalojada, &query->pc_query, sizeof(int));
-            enviar_paquete(paquete_query_desalojada, conexion_master);
-            eliminar_paquete(paquete_query_desalojada);
-            finalizo=1;
+    // Obtener FILE:TAG de la instrucción actual
+        t_instruccion* instr = generar_instruccion(linea);
 
-            string_array_destroy(file_tag);
-            free(parametro1);
-            free(nombre_tag);
-            free(nombre_file);
-        }
+        char* param = string_duplicate(instr->valor1);
+        char** ft = string_split(param, ":");
+
+        char* tag = string_array_pop(ft);
+        char* file = string_array_pop(ft);
+
+        realizar_flush(query, file, tag);
+
+        t_paquete* paquete = crear_paquete(FINALIZACION_QUERY_DESALOJADA);
+        agregar_a_paquete(paquete, &query->id_query, sizeof(int));
+        agregar_a_paquete(paquete, &query->pc_query, sizeof(int));
+        enviar_paquete(paquete, conexion_master);
+        eliminar_paquete(paquete);
+
+        finalizo = true;
+
+        // liberar memoria
+        string_array_destroy(ft);
+        free(param);
+        free(file);
+        free(tag);
+        destruir_instruccion(instr);
+
+        break; // cortar ejecución de la query
     }
-    pthread_cancel(hilo_desalojo);
-    pthread_join(hilo_desalojo, NULL);
 
+    }
+    
     // liberar el buffer que getline reservó
     free(linea);
     linea = NULL;
-}
-
-
-void* escuchar_desalojo(){
-
-    while (!finalizo) {
-        op_code codigo = recibir_codigo_operacion(conexion_master);
-        if (codigo == DESALOJAR_QUERY) {
-            desalojar = true;
-            break;
-        }else {
-            log_warning(logger, "Hilo escucha: Se recibio op_code inesperado o desconexion: %d", codigo);
-        }
-    }
-    return NULL;
 }

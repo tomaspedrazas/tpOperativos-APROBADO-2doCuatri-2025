@@ -57,6 +57,5 @@ char *recibir_path_query_de_master(int conexion_master);
 t_query *recibir_query_de_master(int conexion_master);
 t_query* deserializar_query(t_buffer* buffer);
 void gestionar_query(t_query* query,t_gestion_query* files_query);
-void* escuchar_desalojo();
 
 #endif
