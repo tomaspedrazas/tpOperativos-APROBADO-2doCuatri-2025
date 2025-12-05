@@ -45,6 +45,7 @@ extern t_list* tabla_file_tags_global;
 extern bool finalizo;
 extern bool desalojar;
 extern int puntero_clock;
+extern pthread_t hilo_desalojo;
 
 void* conectar_master();
 void* conectar_storage();

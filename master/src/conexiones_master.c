@@ -81,9 +81,11 @@ int recv_safe(int socket, void* buffer, size_t size) {
 
 op_code recibir_codigo_operacion_query_control_a_master(int socket) {
     op_code cod_op;
-    int bytes = recv_safe(socket, &cod_op, sizeof(op_code));
+    int bytes = recv(socket, &cod_op, sizeof(op_code), MSG_WAITALL);
 
     if (bytes <= 0) {
+        // Desconexión esperada - no loguear como warning
+        log_trace(logger, "Query Control desconectado o sin datos (socket %d)", socket);
         query_control_desconectado(socket);
         return -1;
     }

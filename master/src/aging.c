@@ -12,6 +12,7 @@ void aging(){
     }
     while (1){
         sleep(tiempo);
+        log_trace(logger, "Iniciando ciclo de aging de prioridades.");
         pthread_mutex_lock(&cola_queries.mutex);
         for (int i = 0; i < cola_queries.count; i++){
             t_query* query = cola_queries.queries_pendientes[i];

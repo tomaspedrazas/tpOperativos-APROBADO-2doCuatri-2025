@@ -30,6 +30,7 @@ int puntero_clock = 0;
 
 bool finalizo;//para ver si una query tuvo error o finalizo
 bool desalojar;//para ver si llego un desalojo
+pthread_t hilo_desalojo;
 
 void *conectar_master()
 {
@@ -316,7 +317,6 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
     desalojar = false;
     finalizo = false;
 
-    pthread_t hilo_desalojo;
     pthread_create(&hilo_desalojo, NULL, escuchar_desalojo, NULL);
 
     char *linea = NULL;
@@ -337,14 +337,18 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
 
         //verificacion de solicitud de desalojo
         if(desalojar == 1){ //osea llego desalojo
+
+            pthread_cancel(hilo_desalojo);
+            pthread_join(hilo_desalojo, NULL);
+
             t_instruccion* instruccion = generar_instruccion(linea);
             char* parametro1 = string_duplicate(instruccion->valor1);
             char** file_tag = string_split(parametro1,":");
             char* nombre_tag = string_array_pop(file_tag);
             char* nombre_file = string_array_pop(file_tag);
-    
+
             realizar_flush(query, nombre_file, nombre_tag);
-            
+
             log_info(logger, "## Query <%d>: Desalojada por pedido del Master", query->id_query);
 
             t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_DESALOJADA);
@@ -361,8 +365,10 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         }
     }
 
+    if (!finalizo) {
     pthread_cancel(hilo_desalojo);
     pthread_join(hilo_desalojo, NULL);
+    }
 
     // liberar el buffer que getline reservó
     free(linea);

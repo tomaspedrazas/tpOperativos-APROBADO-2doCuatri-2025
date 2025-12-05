@@ -126,14 +126,14 @@ query_error_t recibir_error_query(int socket_cliente) {
     size_t offset = 0;
     memcpy(&resultado.id_query, buffer + offset, sizeof(int));
     offset += sizeof(int);
-    log_info(logger, "Se recibió el ID del query: %d", resultado.id_query);
+    log_trace(logger, "Se recibió el ID del query: %d", resultado.id_query);
 
     memcpy(&resultado.pc_query, buffer + offset, sizeof(int));
     offset += sizeof(int);
-    log_info(logger, "Se recibió el PC del query: %d", resultado.pc_query);
+    log_trace(logger, "Se recibió el PC del query: %d", resultado.pc_query);
 
     memcpy(&resultado.codigo_error, buffer + offset, sizeof(op_code));
-    log_info(logger, "Se recibió el motivo de error: %d", resultado.codigo_error);
+    log_trace(logger, "Se recibió el motivo de error: %d", resultado.codigo_error);
 
     free(buffer);
     return resultado;
@@ -161,10 +161,10 @@ query_finalizado_ok_t recibir_finalizacion_query_ok(int socket_cliente) {
     size_t offset = 0;
     memcpy(&resultado.id_query, buffer + offset, sizeof(int));
     offset += sizeof(int);
-    log_info(logger, "Se recibió el ID del query finalizado: %d", resultado.id_query);
+    log_trace(logger, "Se recibió el ID del query finalizado: %d", resultado.id_query);
 
     memcpy(&resultado.pc_query, buffer + offset, sizeof(int));
-    log_info(logger, "Se recibió el PC del query finalizado: %d", resultado.pc_query);
+    log_trace(logger, "Se recibió el PC del query finalizado: %d", resultado.pc_query);
 
     free(buffer);
     return resultado;

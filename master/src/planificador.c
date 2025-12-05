@@ -123,12 +123,11 @@ void* prioridades() {
                 pthread_mutex_unlock(&exec_tracking_mutex);
             } else {
                 pthread_mutex_unlock(&exec_tracking_mutex);
-                
+
                 // Volver a encolar la query porque no pudimos ejecutarla
-                pthread_mutex_lock(&cola_queries.mutex);
+                // agregar_query_a_cola ya maneja el mutex internamente
                 agregar_query_a_cola(query);
-                pthread_mutex_unlock(&cola_queries.mutex);
-                
+
                 sem_post(&semaforo_queries);  // Restaurar semáforo
                 
                 // Esperar a que se libere un worker

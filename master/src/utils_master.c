@@ -115,7 +115,7 @@ int recibir_identificador(int socket_cliente)
 
     // Recibir el identificador
     recv(socket_cliente, &identificador, sizeof(uint32_t), MSG_WAITALL);
-    log_info(logger, "Se recibió el identificador %d del Worker", identificador);
+    log_trace(logger, "Se recibió el identificador %d del Worker", identificador);
     return identificador;
 }
 
@@ -162,12 +162,12 @@ t_query *recibir_query_del_control(int socket_cliente)
     memcpy(query_recibida->path_query, buffer + offset, tamanio_path);
     offset += tamanio_path;
 
-    log_info(logger, "Se recibió el path del query: %s", query_recibida->path_query);
+    log_trace(logger, "Se recibió el path del query: %s", query_recibida->path_query);
 
     // Deserializar la prioridad
     uint32_t prioridad;
     memcpy(&prioridad, buffer + offset, sizeof(uint32_t));
-    log_info(logger, "Se recibió la prioridad del query: %d", prioridad);
+    log_trace(logger, "Se recibió la prioridad del query: %d", prioridad);
 
     free(buffer);
 
@@ -253,7 +253,9 @@ void enviar_query_a_worker(int worker_index, t_query *query) {
 }
 
 void agregar_query_a_cola(t_query *query) {
+    log_trace(logger, "Haciendo lock de cola_queries para agregar query %d", query->id_query);
     pthread_mutex_lock(&cola_queries.mutex);
+    log_trace(logger, "Lock de cola_queries adquirido para agregar query %d", query->id_query);
     
     // Inicializar la cola si es necesario
     if (cola_queries.queries_pendientes == NULL) {
@@ -274,6 +276,7 @@ void agregar_query_a_cola(t_query *query) {
     cola_queries.count++;
     
     pthread_mutex_unlock(&cola_queries.mutex);
+    log_trace(logger, "Lock de cola_queries liberado después de agregar query %d", query->id_query);
     
     // Señalizar que hay una nueva query disponible
     sem_post(&semaforo_queries);
@@ -383,9 +386,9 @@ int buscar_worker_por_socket(int socket) {
 
 void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
     // Buscar la query en la cola de pendientes
-    log_info(logger, "Haciendo lock de cola_queries para actualizar estado de query %d", id_query);
+    log_trace(logger, "Haciendo lock de cola_queries para actualizar estado de query %d", id_query);
     pthread_mutex_lock(&cola_queries.mutex);
-    log_info(logger, "Lock de cola_queries adquirido para actualizar estado de query %d", id_query);
+    log_trace(logger, "Lock de cola_queries adquirido para actualizar estado de query %d", id_query);
     bool encontrada = false;
     for (int i = 0; i < cola_queries.count; i++) {
         if (cola_queries.queries_pendientes[i]->id_query == id_query) {
@@ -395,6 +398,7 @@ void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
         }
     }
     pthread_mutex_unlock(&cola_queries.mutex);
+    log_trace(logger, "Lock de cola_queries liberado después de actualizar estado de query %d", id_query);
 
     // Si no está en la cola, buscar en los workers
     if (!encontrada) {
