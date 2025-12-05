@@ -18,7 +18,7 @@ void inicializar_memoria() {
         exit(EXIT_FAILURE);
     }
 
-    memset(memoria_principal, 0, tam_memoria);
+    memset(memoria_principal, '0', tam_memoria);
     log_info(logger, "Memoria del Worker inicializada (%d bytes, %d frames)", tam_memoria, cantidad_frames);
 }
 
@@ -233,7 +233,7 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
             "Query %d: Página nueva %d en %s:%s, inicializando",
             query->id_query, nro_pagina, ft->nombre_file, ft->tag);
 
-        memset(destino, 0, tam_pagina);
+        memset(destino, '0', tam_pagina);
     }
     
 
