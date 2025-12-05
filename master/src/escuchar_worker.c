@@ -189,6 +189,12 @@ char** recibir_read_data(int socket_cliente) {
     }
 
     size_t offset = 0;
+
+    // Recibir query_id que no se usa
+    int query_id;
+    memcpy(&query_id, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
     memcpy(&tamanio_cadena, buffer + offset, sizeof(int));
     offset += sizeof(int);
 
@@ -199,7 +205,7 @@ char** recibir_read_data(int socket_cliente) {
         return NULL;
     }
 
-    *cadena = malloc(tamanio_cadena);
+    *cadena = malloc(tamanio_cadena + 1);
     if (*cadena == NULL) {
         log_error(logger, "Error al asignar memoria para la cadena");
         free(buffer);
@@ -208,6 +214,9 @@ char** recibir_read_data(int socket_cliente) {
     }
 
     memcpy(*cadena, buffer + offset, tamanio_cadena);
+    (*cadena)[tamanio_cadena] = '\0';
+
+    log_trace(logger, "Master recibió de Worker: tamanio=%d, contenido='%s'", tamanio_cadena, *cadena);
 
     free(buffer);
     return cadena;

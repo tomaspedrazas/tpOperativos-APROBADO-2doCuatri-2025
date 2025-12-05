@@ -54,7 +54,7 @@ void* manejar_query_control(void *arg)
 
             // LOG OBLIGATORIO MASTER 1
             log_info(logger, "## Se conecta un Query Control para ejecutar la Query %s con prioridad %d - Id asignado: %d. Nivel multiprocesamiento %d",
-                     query->path_query, query->pc_query, query->id_query, cantidad_workers);
+                     query->path_query, query->prioridad, query->id_query, cantidad_workers);
 
             agregar_query_a_cola(query);
             break;
@@ -224,6 +224,11 @@ void enviar_paquete_query(int worker_index, t_query *query) {
     agregar_a_paquete(paquete, &tamanio_path, sizeof(int));
     agregar_a_paquete(paquete, query->path_query, tamanio_path);
 
+    log_trace(logger, "Enviando query %d con PC %d y path %s al Worker %d",
+              query->id_query, query->pc_query, query->path_query, array_workers[worker_index].identificador);
+    log_trace(logger, "[DEBUG MASTER] op_code: %d, buffer_size: %zu, id_query: %d, pc_query: %d, tamanio_path: %d",
+              paquete->codigo_operacion, paquete->buffer->size, query->id_query, query->pc_query, tamanio_path);
+
     enviar_paquete(paquete, array_workers[worker_index].socket);
     eliminar_paquete(paquete);
 }
@@ -244,7 +249,7 @@ void enviar_query_a_worker(int worker_index, t_query *query) {
     enviar_paquete_query(worker_index, query);
 
     // LOG OBLIGATORIO MASTER 5
-    log_info(logger, "## Se envía la query %d al Worker %d", query->id_query, array_workers[worker_index].identificador);
+    log_info(logger, "## Se envía la query %d al Worker %d", query->id_query, worker_index);
 }
 
 void agregar_query_a_cola(t_query *query) {
@@ -378,7 +383,9 @@ int buscar_worker_por_socket(int socket) {
 
 void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
     // Buscar la query en la cola de pendientes
+    log_info(logger, "Haciendo lock de cola_queries para actualizar estado de query %d", id_query);
     pthread_mutex_lock(&cola_queries.mutex);
+    log_info(logger, "Lock de cola_queries adquirido para actualizar estado de query %d", id_query);
     bool encontrada = false;
     for (int i = 0; i < cola_queries.count; i++) {
         if (cola_queries.queries_pendientes[i]->id_query == id_query) {

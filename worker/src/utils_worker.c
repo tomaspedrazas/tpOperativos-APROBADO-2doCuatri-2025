@@ -231,6 +231,7 @@ t_query *recibir_query_de_master(int conexion_master){
     }
 
     log_info(logger, "[Worker] Reservando memoria para stream. Size: %zu", paquete->buffer->size);
+    log_trace(logger, "[DEBUG WORKER] size_recv: %d bytes, buffer_size recibido: %zu", size_recv, size_tmp);
 
     paquete->buffer->stream = malloc(paquete->buffer->size);
     if (!paquete->buffer->stream) {
@@ -249,10 +250,12 @@ t_query *recibir_query_de_master(int conexion_master){
         return NULL;
     }
 
+    log_trace(logger, "[DEBUG WORKER] bytes_stream recibidos: %d, esperados: %zu", bytes_stream, paquete->buffer->size);
+
     // Debug modularizado
     //debug_pcb_buffer(paquete, logger);
     // Solo deserialización y log esencial
-    t_query* query;            
+    t_query* query;
     query = deserializar_query(paquete->buffer);
 
     return query;   
@@ -268,6 +271,7 @@ t_query* deserializar_query(t_buffer* buffer){
     t_query* query = malloc(sizeof(t_query));
 
     void* stream = buffer->stream;
+    log_trace(logger, "[DEBUG WORKER] Iniciando deserializacion. Buffer size total: %zu", buffer->size);
 
     memcpy(&(query->id_query),stream,sizeof(int));
     stream += sizeof(int);
@@ -275,11 +279,13 @@ t_query* deserializar_query(t_buffer* buffer){
 
     memcpy(&(query->pc_query), stream,sizeof(int));
     stream += sizeof(int);
+    log_trace(logger, "[DEBUG WORKER] Despues de leer PC, offset: %ld bytes", stream - buffer->stream);
 
     memcpy(&(query->longitud_path),stream, sizeof(int));
     stream += sizeof(int);
+    log_trace(logger, "[DEBUG WORKER] Despues de leer longitud_path, offset: %ld bytes", stream - buffer->stream);
 
-    query->path_query = malloc(query->longitud_path);
+    query->path_query = malloc(query->longitud_path + 1);
     memcpy(query->path_query, stream, query->longitud_path);
 
     query->path_query[query->longitud_path] = '\0'; //asegurando que el ulitmo caracter sea el fin
@@ -289,7 +295,7 @@ t_query* deserializar_query(t_buffer* buffer){
     log_info(logger, "Se recibio la longitud del path: %d", query->longitud_path);
     log_info(logger, "Se recibio el path: %s", query->path_query);
 
-    return query; 
+    return query;
 }
 
 void gestionar_query(t_query *query,t_gestion_query* files_query){
@@ -312,7 +318,7 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
 
     pthread_t hilo_desalojo;
     pthread_create(&hilo_desalojo, NULL, escuchar_desalojo, NULL);
-    
+
     char *linea = NULL;
     size_t len = 0;
     ssize_t read;
@@ -354,6 +360,7 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
             free(nombre_file);
         }
     }
+
     pthread_cancel(hilo_desalojo);
     pthread_join(hilo_desalojo, NULL);
 
