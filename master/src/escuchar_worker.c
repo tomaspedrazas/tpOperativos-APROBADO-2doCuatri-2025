@@ -62,7 +62,9 @@ void *manejar_worker(void *arg)
             }
 
             case READ_COMPLETADO: {
-                char** cadena = recibir_read_data(socket_cliente);
+                char** cadena;
+                char** file_tag;
+                recibir_read_data(socket_cliente, &cadena, &file_tag);
 
                 // Si cadena es NULL, hubo error al recibir (desconexión)
                 if (cadena == NULL) {
@@ -79,7 +81,7 @@ void *manejar_worker(void *arg)
                 log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control",
                         info.query_id, info.worker_index);
 
-                reenviar_read_data_a_control(info.socket_control, info.query_id, cadena);
+                reenviar_read_data_a_control(info.socket_control, info.query_id, cadena, file_tag);
 
                 // LOG OBLIGATORIO MASTER 10
                 log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", info.query_id, info.worker_index);
@@ -168,24 +170,25 @@ query_finalizado_ok_t recibir_finalizacion_query_ok(int socket_cliente) {
     return resultado;
 }
 
-char** recibir_read_data(int socket_cliente) {
+void recibir_read_data(int socket_cliente, char*** _cadena, char*** _file_tag) {
 
     int tamanio_cadena;
+    int tamanio_file_tag;
 
     size_t buffer_size;
     if (recv_safe(socket_cliente, &buffer_size, sizeof(size_t)) <= 0) {
-        return NULL;
+        return;
     }
 
     void* buffer = malloc(buffer_size);
     if (buffer == NULL) {
         log_error(logger, "Error al asignar memoria para el buffer");
-        return NULL;
+        return;
     }
 
     if (recv_safe(socket_cliente, buffer, buffer_size) <= 0) {
         free(buffer);
-        return NULL;
+        return;
     }
 
     size_t offset = 0;
@@ -202,7 +205,7 @@ char** recibir_read_data(int socket_cliente) {
     if (cadena == NULL) {
         log_error(logger, "Error al asignar memoria para cadena");
         free(buffer);
-        return NULL;
+        return;
     }
 
     *cadena = malloc(tamanio_cadena + 1);
@@ -210,16 +213,40 @@ char** recibir_read_data(int socket_cliente) {
         log_error(logger, "Error al asignar memoria para la cadena");
         free(buffer);
         free(cadena);
-        return NULL;
+        return;
     }
 
     memcpy(*cadena, buffer + offset, tamanio_cadena);
     (*cadena)[tamanio_cadena] = '\0';
+    offset += tamanio_cadena;
 
-    log_trace(logger, "Master recibió de Worker: tamanio=%d, contenido='%s'", tamanio_cadena, *cadena);
+    memcpy(&tamanio_file_tag, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    char** file_tag = malloc(sizeof(char*));
+    if (file_tag == NULL) {
+        log_error(logger, "Error al asignar memoria para file:tag");
+        free(buffer);
+        return;
+    }
+
+    *file_tag = malloc(tamanio_file_tag + 1);
+    if (*file_tag == NULL) {
+        log_error(logger, "Error al asignar memoria para la cadena");
+        free(buffer);
+        free(file_tag);
+        return;
+    }
+
+    memcpy(*file_tag, buffer + offset, tamanio_file_tag);
+    (*file_tag)[tamanio_file_tag] = '\0';
+    offset += tamanio_file_tag;
+
+    log_trace(logger, "Master recibió de Worker: tamanio=%d, file:tag='%s', contenido='%s'", tamanio_file_tag, *file_tag, *cadena);
 
     free(buffer);
-    return cadena;
+    *_cadena = cadena;;
+    *_file_tag = file_tag;
 }
 
 void reenviar_error_a_control(int socket_control, query_error_t error_info) {
@@ -240,12 +267,15 @@ void reenviar_finalizacion_ok_a_control(int socket_control, query_finalizado_ok_
     eliminar_paquete(paquete);
 }
 
-void reenviar_read_data_a_control(int socket_control, int query_id, char** cadena) {
+void reenviar_read_data_a_control(int socket_control, int query_id, char** cadena, char** file_tag) {
     t_paquete* paquete = crear_paquete(READ_COMPLETADO);
     
     int tamanio_cadena = strlen(*cadena) + 1;
     agregar_a_paquete(paquete, &tamanio_cadena, sizeof(int));
     agregar_a_paquete(paquete, *cadena, tamanio_cadena);
+    int tamanio_file_tag = strlen(*file_tag) + 1;
+    agregar_a_paquete(paquete, &tamanio_file_tag, sizeof(int));
+    agregar_a_paquete(paquete, *file_tag, tamanio_file_tag);
     
     enviar_paquete(paquete, socket_control);
     eliminar_paquete(paquete);

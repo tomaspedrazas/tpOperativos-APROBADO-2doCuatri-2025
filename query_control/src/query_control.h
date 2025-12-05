@@ -23,6 +23,6 @@ void leer_config(t_config *config);
 void conexiones_query_control();
 void enviar_query_a_master(char *path, uint32_t prioridad, int socket);
 void recibir_read_data_de_master(int socket);
-char** recibir_read_data(int socket_cliente);
+void recibir_read_data(int socket_cliente, char ***_cadena, char ***_file_tag);
 
 #endif

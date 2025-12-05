@@ -265,7 +265,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         log_trace(logger, "Reenviando lectura a Master: bytes_a_leer=%d, buffer='%s'", bytes_a_leer, buffer);
 
-        enviar_resultado_read_a_master(query, buffer, bytes_a_leer);
+        enviar_resultado_read_a_master(query, buffer, bytes_a_leer, parametro1);
 
         query->pc_query += 1;
 

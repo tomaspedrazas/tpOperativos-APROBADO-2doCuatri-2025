@@ -100,13 +100,8 @@ void conexiones_query_control()
         break;
     }
     
-    //TODO Desarollar luego para que no muera el Query_Control
-    usleep(1000);
   }
 }
-
-//## Lectura realizada: Archivo <File:Tag>, contenido: <CONTENIDO>
-//## Query Finalizada - <MOTIVO>
 
 void enviar_query_a_master(char *path, uint32_t prioridad, int socket)
 {
@@ -125,20 +120,25 @@ void enviar_query_a_master(char *path, uint32_t prioridad, int socket)
 }
 
 void recibir_read_data_de_master(int socket){
-    char** cadena = recibir_read_data(socket);
+  
+    char** cadena;
+    char** file_tag;
+    recibir_read_data(socket, &cadena, &file_tag);
 
     if(cadena == NULL){
         log_error(logger, "Error al recibir los datos de lectura del Master");
         return;
     }
 
-    log_info(logger, "## Lectura realizada: Contenido: %s", *cadena);
+    log_info(logger, "## Lectura realizada: Archivo %s, Contenido: %s", *file_tag, *cadena);
 
     free(*cadena);
     free(cadena);
+    free(*file_tag);
+    free(file_tag);
 }
 
-char** recibir_read_data(int socket_cliente) {
+void recibir_read_data(int socket_cliente, char ***_cadena, char ***_file_tag) {
     int tamanio_cadena;
 
     size_t buffer_size;
@@ -147,7 +147,7 @@ char** recibir_read_data(int socket_cliente) {
     void* buffer = malloc(buffer_size);
     if (buffer == NULL) {
         log_error(logger, "Error al asignar memoria para el buffer");
-        return NULL;
+        return;
     }
 
     recv(socket_cliente, buffer, buffer_size, MSG_WAITALL);
@@ -160,7 +160,7 @@ char** recibir_read_data(int socket_cliente) {
     if (cadena == NULL) {
         log_error(logger, "Error al asignar memoria para cadena");
         free(buffer);
-        return NULL;
+        return;
     }
 
     *cadena = malloc(tamanio_cadena + 1);
@@ -168,14 +168,40 @@ char** recibir_read_data(int socket_cliente) {
         log_error(logger, "Error al asignar memoria para la cadena");
         free(buffer);
         free(cadena);
-        return NULL;
+        return;
     }
 
     memcpy(*cadena, buffer + offset, tamanio_cadena);
     (*cadena)[tamanio_cadena] = '\0';
+    offset += tamanio_cadena;
+
+    int tamanio_file_tag;
+
+    memcpy(&tamanio_file_tag, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    char** file_tag = malloc(sizeof(char*));
+    if (file_tag == NULL) {
+        log_error(logger, "Error al asignar memoria para file:tag");
+        free(buffer);
+        return;
+    }
+
+    *file_tag = malloc(tamanio_file_tag + 1);
+    if (*file_tag == NULL) {
+        log_error(logger, "Error al asignar memoria para la cadena");
+        free(buffer);
+        free(file_tag);
+        return;
+    }
+
+    memcpy(*file_tag, buffer + offset, tamanio_file_tag);
+    (*file_tag)[tamanio_file_tag] = '\0';
+    offset += tamanio_file_tag;
 
     log_trace(logger, "Query Control recibió: tamanio=%d, contenido='%s'", tamanio_cadena, *cadena);
 
     free(buffer);
-    return cadena;    
+    *_cadena = cadena;
+    *_file_tag = file_tag;   
 }
