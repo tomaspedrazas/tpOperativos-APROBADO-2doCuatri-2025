@@ -144,6 +144,7 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
         if (pag == NULL) return NULL; // fallo malloc interno
     }
 
+
     // 2) Si ya está cargada en memoria, actualizar metadata de frame y devolver
     if (pag->bit_presencia && pag->frame_asignado >= 0) {
         int fidx = pag->frame_asignado;
@@ -215,19 +216,26 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
 
     // 5) fidx ahora contiene un frame disponible; cargar la página desde Storage al frame
     void* destino = frame_address(fidx);
-    bool ok = enviar_read_a_storage(ft->nombre_file, ft->tag, nro_pagina, destino,query,conexion_storage,tam_pagina);
+    int respuesta_storage = enviar_read_a_storage(ft->nombre_file, ft->tag, nro_pagina, destino,query,conexion_storage,tam_pagina);
 
-    if (ok == false) {
-        // Si Storage dice que no existe (p. ej. página nueva tras CREATE) o hubo error,
-        // inicializamos el frame en cero para evitar leer basura.
-        memset(destino, 0, tam_pagina);
-        // no consideramos esto un error fatal: la página queda en memoria inicializada a 0
+    if (respuesta_storage == 0) {
+        log_error(logger,
+            "Query %d: Página %d fuera del límite en Storage para %s:%s",
+            query->id_query, nro_pagina, ft->nombre_file, ft->tag);
 
-        pag = NULL;
-        
-        return pag;
-        //SE DEBE ENVIAR UNA ORDEN DE DESALOJO DE LA QUERY A MASTER
+        return NULL;
     }
+    
+
+    if (respuesta_storage == 2)
+    {
+        log_info(logger,
+            "Query %d: Página nueva %d en %s:%s, inicializando",
+            query->id_query, nro_pagina, ft->nombre_file, ft->tag);
+
+        memset(destino, 0, tam_pagina);
+    }
+    
 
     // 6) actualizar metadata de frame y de página
     tabla_frames[fidx].ocupado = true;

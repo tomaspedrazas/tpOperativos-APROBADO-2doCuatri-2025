@@ -179,6 +179,8 @@ while (1)
     }
 }
 
+}
+
 char *recibir_path_query_de_master(int conexion_master){
     // Recibir el tamaño del buffer
     size_t buffer_size;

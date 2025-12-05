@@ -22,7 +22,7 @@ tipo_instruccion convert_a_enum_tipo_instruccion(char *cadena_tipo);
 void destruir_instruccion(t_instruccion* instr);
 bool respuesta_storage(int conexion_storage, t_query *query);
 bool enviar_write_a_storage(char* file,char* tag,int nro_pagina,void* buffer,int tam_pagina,t_query* query,int conexion_storage);
-bool enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_query* query,int conexion_storage,int tamanio_pagina);
+int enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_query* query,int conexion_storage,int tamanio_pagina);
 bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storage,int tamanio_pagina,int numero_pagina);
 void realizar_flush(t_query *query, char* file,char* tag);
 
