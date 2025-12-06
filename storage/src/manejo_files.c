@@ -84,7 +84,7 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
     if (contenido_a_leer != NULL && bloque_fisico_asociado_al_logico != 0)
     {
-        imprimir_contenido_hex(*contenido_a_leer, block_size);
+        //imprimir_contenido_hex(*contenido_a_leer, block_size);
         free(ruta_a_leer_bloque_logico);
         free(ruta_file_a_leer);
         free(ruta_tag_a_leer);

@@ -61,7 +61,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
  
 
 
-     log_info(logger,"El tamanio en el metadata.config del TAG es %d y el tamanio a truncar es %d",metadata_a_leer->tamanio,tamanio_a_truncar);
+     log_trace(logger,"El tamanio en el metadata.config del TAG es %d y el tamanio a truncar es %d",metadata_a_leer->tamanio,tamanio_a_truncar);
 
     //Caso que el tamanio leido del metadata.config sea menor que el tamanio a truncar(Se agranda el tag)
     if(metadata_a_leer->tamanio < tamanio_a_truncar){
@@ -137,9 +137,9 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         string_append(&blocks,"]");
 
-        log_info(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
+        log_trace(logger,"Se agrando el tamanio del tag y se crearon %d nuevos bloques logicos dentro del mismo",cant_bloques_logicos_a_generar);
 
-        log_info(logger,"La ruta del metadata.config a leer del TAG es %s",ruta_metadata_config);
+        log_trace(logger,"La ruta del metadata.config a leer del TAG es %s",ruta_metadata_config);
 
         pthread_mutex_lock(&mutex_metadata_config);
         actualizar_metadata_con_truncado(ruta_metadata_config,tamanio_a_truncar,blocks);
@@ -199,7 +199,7 @@ int truncar_archivo(int tamanio_a_truncar,char* nombre_file_a_buscar,char* nombr
 
         pthread_mutex_unlock(&mutex_filesystem);
 
-        log_info(logger,"Se achico el tamanio del tag y se eliminaron %d bloques logicos dentro del mismo y el tamanio final es %d",cant_bloques_logicos_a_eliminar,tamanio_a_truncar);
+        log_trace(logger,"Se achico el tamanio del tag y se eliminaron %d bloques logicos dentro del mismo y el tamanio final es %d",cant_bloques_logicos_a_eliminar,tamanio_a_truncar);
 
         log_info(logger,"##<%d> - File Truncado <%s:<%s> - Tamaño: <%d>",query_id,nombre_file_a_buscar,nombre_tag_a_buscar,tamanio_a_truncar);
 

@@ -86,7 +86,7 @@ int recibir_identificador(int socket_cliente)
 
     // Recibir el identificador
     recv(socket_cliente, &identificador, sizeof(uint32_t), MSG_WAITALL);
-    log_info(logger, "Se recibió el identificador %d del Worker", identificador);
+    log_trace(logger, "Se recibió el identificador %d del Worker", identificador);
     return identificador;
 }
 
@@ -103,7 +103,9 @@ t_paquete* paquete_con_tamaño_bloque = crear_paquete(TAMANIO_BLOQUE);
 
     enviar_paquete(paquete_con_tamaño_bloque,socket_cliente);
 
-    log_info(logger, "Se envia paquete con tamanio del bloque a Worker. El tamanio enviado es: %d", block_size);
+    log_trace(logger, "Se envia paquete con tamanio del bloque a Worker. El tamanio enviado es: %d", block_size);
+
+    eliminar_paquete(paquete_con_tamaño_bloque);
 
 }
 
@@ -113,7 +115,7 @@ void* manejar_worker(void *arg) {
     int socket_worker = worker->socket;
     int id_local = worker->id;
 
-    printf("Manejamos la conexion del worker %d en socket %d\n", id_local, socket_worker);
+    log_trace(logger,"Manejamos la conexion del worker %d en socket %d\n", id_local, socket_worker);
 
     while (1) {
         op_code cod_operacion = recibir_codigo_operacion(socket_worker);
@@ -750,7 +752,9 @@ t_archivo* recibir_file_a_crear(int conexion_worker,int* id_query){
 
     archivo = deserializar_archivo(paquete->buffer,id_query);
 
-    free(paquete);
+    //Libero memoria
+
+    eliminar_paquete(paquete);
 
     return archivo;
 
@@ -891,8 +895,12 @@ void recibir_operacion_truncado(int* tamanio,char** nombre_file,char** nombre_ta
 
     *nombre_tag = string_duplicate(nombre_tag_a_recibir);
 
+     //Limpieza de Memoria
+
     free(nombre_file_a_recibir);
     free(nombre_tag_a_recibir);
+
+    eliminar_paquete(paquete);
 
 
 }
@@ -992,10 +1000,14 @@ void recibir_operacion_tag(char** nombre_file_origen,char** nombre_tag_origen,ch
      *nombre_file_destino = string_duplicate(nombre_file_destino_a_recibir);
      *nombre_tag_destino = string_duplicate(nombre_tag_destino_a_recibir);
 
+     //Limpieza de Memoria
+
      free(nombre_file_origen_a_recibir);
      free(nombre_tag_origen_a_recibir);
      free(nombre_file_destino_a_recibir);
      free(nombre_tag_destino_a_recibir);
+
+     eliminar_paquete(paquete);
 
 
 }
@@ -1097,9 +1109,12 @@ void recibir_operacion_read(char** nombre_file_a_leer,char** nombre_tag_a_leer,i
 
     *nombre_tag_a_leer = string_duplicate(nombre_tag);
 
-    free(nombre_archivo);
+     //Limpieza de Memoria
 
+    free(nombre_archivo);
     free(nombre_tag);
+
+    eliminar_paquete(paquete);
 
 }
 
@@ -1216,10 +1231,9 @@ void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_e
     *largo_contenido = contenido_len;
 
 
-    // --- Limpieza controlada ---
-    free(paquete->buffer->stream);
-    free(paquete->buffer);
-    free(paquete);
+    //Limpieza de Memoria
+
+    eliminar_paquete(paquete);
 
 
 }
@@ -1313,10 +1327,12 @@ void recibir_operacion_delete(char** nombre_file_a_leer,char** nombre_tag_a_leer
     *nombre_file_a_leer = string_duplicate(nombre_archivo);
     *nombre_tag_a_leer = string_duplicate(nombre_tag);
 
-
+     //Limpieza de Memoria
 
     free(nombre_archivo);
     free(nombre_tag);
+
+    eliminar_paquete(paquete);
 
 
 }
@@ -1391,9 +1407,16 @@ void recibir_operacion_commit(char** nombre_file_a_commitear,char** nombre_tag_a
     memcpy(query_id,stream + offset,sizeof(int));
     offset += sizeof(int);
 
+     //Limpieza de Memoria
+
 
     *nombre_file_a_commitear = string_duplicate(nombre_archivo);
     *nombre_tag_a_commitear = string_duplicate(nombre_tag);
+
+    free(nombre_archivo);
+    free(nombre_tag);
+
+    eliminar_paquete(paquete);
 
 
 

@@ -52,7 +52,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger,"Se recibe del config el puerto de escucha %s, el tipo de arranque %s, el puerto de montaje %s, el retardo de operacion %s y el retardo acceso bloque %s",puerto_escucha_storage,fresh_start_cadena,punto_montaje,retardo_operacion_cadena,retardo_acceso_bloque_cadena);
+    log_trace(logger,"Se recibe del config el puerto de escucha %s, el tipo de arranque %s, el puerto de montaje %s, el retardo de operacion %s y el retardo acceso bloque %s",puerto_escucha_storage,fresh_start_cadena,punto_montaje,retardo_operacion_cadena,retardo_acceso_bloque_cadena);
 
     castear_variables_de_config();
 

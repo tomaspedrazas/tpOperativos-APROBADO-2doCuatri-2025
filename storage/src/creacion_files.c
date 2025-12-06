@@ -344,10 +344,6 @@ int crear_file_en_directorio(t_archivo* archivo, const char* ruta_file,int retar
     generar_metadata_config_archivo_nuevo(ruta_tag,tag_a_crear);
     pthread_mutex_unlock(&mutex_filesystem);
 
-    printf("Estructura creada exitosamente:\n");
-    printf("Se creo el archivo %s \n", archivo->nombre);
-    printf("Se creo el tag %s \n", tag_a_crear->nombre_tag);
-
     log_info(logger,"##<%d> - File Creado <%s>:<%s>",id_query,archivo->nombre,tag_a_crear->nombre_tag);
     log_info(logger,"##<%d> - Tag creado <%s>:<%s>",id_query,archivo->nombre,tag_a_crear->nombre_tag);
 
