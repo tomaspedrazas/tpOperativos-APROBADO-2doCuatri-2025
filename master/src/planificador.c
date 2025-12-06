@@ -2,7 +2,7 @@
 
 void iniciar_planificador()
 {
-    log_info(logger, "Iniciando planificador con algoritmo: %s", algoritmo_planificacion);
+    log_trace(logger, "Iniciando planificador con algoritmo: %s", algoritmo_planificacion);
 
     pthread_t hilo_planificador;
 
@@ -26,13 +26,13 @@ void *planificador(void *arg)
 }
 
 void* fifo() {
-    log_info(logger, "Ejecutando planificación a corto plazo con algoritmo FIFO");
+    log_trace(logger, "Ejecutando planificación a corto plazo con algoritmo FIFO");
 
     while (1)
     {
         // Esperar a que haya una query pendiente
         sem_wait(&semaforo_queries);
-        log_info(logger, "Hay al menos una query pendiente, iniciando procesamiento.");
+        log_trace(logger, "Hay al menos una query pendiente, iniciando procesamiento.");
 
         pthread_mutex_lock(&cola_queries.mutex);
         if (cola_queries.count > 0)
@@ -85,10 +85,11 @@ void* prioridades() {
 
     */
 
-    log_info(logger, "Ejecutando planificación a corto plazo con algoritmo de Prioridades");
+    log_trace(logger, "Ejecutando planificación a corto plazo con algoritmo de Prioridades");
 
     while (1) {
         sem_wait(&semaforo_queries);  // Hay query en cola
+        log_trace(logger, "Hay al menos una query pendiente, iniciando procesamiento.");
         
         pthread_mutex_lock(&cola_queries.mutex);
         t_query *query = obtener_query_mayor_prioridad();
@@ -108,16 +109,9 @@ void* prioridades() {
             enviar_query_a_worker(worker_idx, query);
         } else {
             if (!evaluar_y_desalojar_si_corresponde(query)) {
-                // Volver a encolar la query porque no pudimos ejecutarla
-                // agregar_query_a_cola ya maneja el mutex internamente
-                log_trace(logger, "Volviendo a encolar query %d porque no se desalojó ningún worker", query->id_query);
-                agregar_query_a_cola(query);
-
-                sem_post(&semaforo_queries);  // Restaurar semáforo
-                
-                // Esperar a que se libere un worker
-                // TODO: Me parece que esto no es correcto, porque si llega una query nueva con mayor prioridad se queda esperando un worker desocupado
-                sem_wait(&semaforo_workers_desocupados);
+                log_info(logger, "Volviendo a encolar query %d porque no se desalojó ningún worker", query->id_query);
+                agregar_query_a_cola(query, false);
+                // La query vuelve a la cola, el planificador procesará cuando haya worker disponible
             }
         }
     }
@@ -217,56 +211,45 @@ t_query *obtener_query_mayor_prioridad() {
 }
 
 void desalojar_worker(int worker_idx, t_query *nueva_query){
-    log_info(logger, "Desalojando query del Worker %d", array_workers[worker_idx].identificador);
+    log_trace(logger, "Desalojando query del Worker %d", array_workers[worker_idx].identificador);
 
-    // 1. Obtener la query actual que será desalojada
+    // 1. Remover nueva_query de la cola ANTES de guardarla
+    pthread_mutex_lock(&cola_queries.mutex);
+    remover_query_de_cola(nueva_query);
+    pthread_mutex_unlock(&cola_queries.mutex);
 
+    // 2. Guardar ambas queries para que manejar_worker las maneje
     pthread_mutex_lock(&worker_mutex);
     t_query *query_desalojada = array_workers[worker_idx].query_actual;
-    pthread_mutex_unlock(&worker_mutex);
 
     if (query_desalojada == NULL) {
+        pthread_mutex_unlock(&worker_mutex);
         log_error(logger, "Error: Se intentó desalojar un worker sin query asignada");
         return;
     }
+
+    // Guardar queries en campos temporales
+    array_workers[worker_idx].query_siendo_desalojada = query_desalojada;
+    array_workers[worker_idx].query_actual = nueva_query; // Ya actualizar para evitar race conditions
+    pthread_mutex_unlock(&worker_mutex);
+
+    log_info(logger, "## Se desaloja la Query %d (con prioridad %d) del Worker %d",
+            query_desalojada->id_query, query_desalojada->prioridad, array_workers[worker_idx].identificador);
 
     // 3. Enviar señal de desalojo al worker
     t_paquete *paquete_desalojo = crear_paquete(DESALOJAR_QUERY);
     enviar_paquete(paquete_desalojo, array_workers[worker_idx].socket);
     eliminar_paquete(paquete_desalojo);
 
-    log_info(logger, "## Se desaloja la Query %d (con prioridad %d) del Worker %d",
-            query_desalojada->id_query, query_desalojada->prioridad, array_workers[worker_idx].identificador);
+    log_trace(logger, "Señal de desalojo enviada. Worker %d responderá con PC y luego recibirá nueva query %d",
+             array_workers[worker_idx].identificador, nueva_query->id_query);
 
-
-    // 4. La respuesta FINALIZACION_QUERY_DESALOJADA será manejada por el thread manejar_worker
-    // El thread manejar_worker se encargará de:
-    //   - Recibir el PC actualizado del worker
-    //   - Actualizar el PC y estado de la query desde query_siendo_desalojada
-    //   - Re-encolar la query desalojada
+    // NOTA: manejar_worker se encargará de:
+    //   - Recibir FINALIZACION_QUERY_DESALOJADA con el PC
+    //   - Actualizar el PC de query_siendo_desalojada
+    //   - Re-encolar query_siendo_desalojada
+    //   - ENVIAR la nueva query que está en query_actual
     //   - Limpiar query_siendo_desalojada
-    //
-    // 5. Esperar un momento para que el worker procese completamente el desalojo
-    // y el thread manejar_worker re-encole la query desalojada antes de enviar la nueva
-    //usleep(100000); // 100ms de delay
-
-    log_trace(logger, "Removiendo query %d de la cola de queries pendientes para enviar al worker %d después de desalojar", 
-              nueva_query->id_query, worker_idx);
-    pthread_mutex_lock(&cola_queries.mutex);
-    remover_query_de_cola(nueva_query);
-    pthread_mutex_unlock(&cola_queries.mutex);
-
-    enviar_query_a_worker(worker_idx, nueva_query);
-
-    log_info(logger, "Se está enviando la query %d al Worker %d después de desalojar", nueva_query->id_query, array_workers[worker_idx].identificador);
-
-    // 7. Actualizar tracking de menor prioridad
-    //actualizar_menor_prioridad_en_ejecucion(nueva_query, worker_idx);
-
-    log_info(logger, "Nueva query %d (prioridad %d) enviada al Worker %d",
-             nueva_query->id_query, nueva_query->prioridad, array_workers[worker_idx].identificador);
-
-    log_info(logger, "Desalojo completado exitosamente");
 }
 
 void remover_query_de_cola(t_query *query) {

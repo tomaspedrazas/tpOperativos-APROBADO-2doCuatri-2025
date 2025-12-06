@@ -7,7 +7,7 @@ void aging(){
         return;
     }
     if (algoritmo_planificacion == NULL || strcmp(algoritmo_planificacion, "PRIORIDADES") != 0){
-        log_info(logger, "Se especificó tiempo de aging, pero el algoritmo de planificación no es PRIORIDADES, el aging no se aplicará.");
+        log_trace(logger, "Se especificó tiempo de aging, pero el algoritmo de planificación no es PRIORIDADES, el aging no se aplicará.");
         return;
     }
     while (1){
@@ -23,7 +23,7 @@ void aging(){
             if (query->estado == READY && query->prioridad > 0){
                 query->prioridad--;
                 // LOG OBLIGATORIO MASTER 8
-                log_info(logger, "##%d Cambio de prioridad: %d - %d", i, query->prioridad + 1, query->prioridad);
+                log_info(logger, "##%d Cambio de prioridad: %d - %d", query->id_query, query->prioridad + 1, query->prioridad);
                 hubo_cambios = true;
             }
         }

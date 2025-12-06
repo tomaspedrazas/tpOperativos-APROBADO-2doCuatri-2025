@@ -380,7 +380,6 @@ void* escuchar_desalojo(){
 
     while (!finalizo) {
         op_code codigo = recibir_codigo_operacion(conexion_master);
-        log_error(logger, "&&&&&&&&&&&&&&&&&&&&&&&&&&&& SE RECIBIO CODIGO EN HILO DESALOJO: %d", codigo);
         if (codigo == DESALOJAR_QUERY) {
             desalojar = true;
             recibir_paquete_vacio(conexion_master);

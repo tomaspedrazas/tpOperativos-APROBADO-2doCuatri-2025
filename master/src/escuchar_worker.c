@@ -78,7 +78,7 @@ void *manejar_worker(void *arg)
                     break;
                 }
 
-                // LOG OBLIGATORIO MASTER 10
+                // LOG OBLIGATORIO MASTER 10 TODO: HABILITAR
                 //log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", info.query_id, info.worker_index);
 
                 reenviar_read_data_a_control(info.socket_control, info.query_id, cadena, file_tag);
@@ -98,28 +98,50 @@ void *manejar_worker(void *arg)
                 worker_info_t info = obtener_info_worker(socket_cliente);
                 if (info.worker_index == -1) break;
 
-                log_info(logger, "Query %d desalojada en Worker %d. PC final: %d",
+                log_trace(logger, "Query %d desalojada en Worker %d. PC final: %d",
                          desalojada_info.id_query, info.worker_index, desalojada_info.pc_query);
 
-                // Obtener la query que fue desalojada
+                // Obtener ambas queries
                 pthread_mutex_lock(&worker_mutex);
-                t_query *query_desalojada = array_workers[info.worker_index].query_actual;
+                t_query *query_desalojada = array_workers[info.worker_index].query_siendo_desalojada;
+                t_query *nueva_query = array_workers[info.worker_index].query_actual;
                 pthread_mutex_unlock(&worker_mutex);
 
                 if (query_desalojada != NULL) {
-                    // Actualizar el PC de la query con el PC recibido del worker
+                    // Actualizar el PC de la query desalojada
                     query_desalojada->pc_query = desalojada_info.pc_query;
                     query_desalojada->estado = READY;
 
-                    agregar_query_a_cola(query_desalojada);
+                    // Re-encolar la query desalojada
+                    agregar_query_a_cola(query_desalojada, true);
 
-                    log_info(logger, "Query %d re-encolada con PC %d", query_desalojada->id_query, query_desalojada->pc_query);
+                    log_trace(logger, "Query %d re-encolada con PC %d", query_desalojada->id_query, query_desalojada->pc_query);
+
+                    // Limpiar el campo temporal
+                    pthread_mutex_lock(&worker_mutex);
+                    array_workers[info.worker_index].query_siendo_desalojada = NULL;
+                    pthread_mutex_unlock(&worker_mutex);
+                } else {
+                    log_error(logger, "No se encontró query_siendo_desalojada para Worker %d", info.worker_index);
                 }
 
-                // NO llamar a liberar_worker() porque el worker ya tiene asignada la nueva query
-                // El planificador ya llamó a desalojar_worker() que setea query_actual a la nueva query
-                // Solo loguear que el desalojo está completo
-                log_info(logger, "Desalojo completado. Worker %d continúa con la nueva query.", info.worker_index);
+                // AHORA enviar la nueva query (después de procesar el desalojo)
+                if (nueva_query != NULL) {
+                    // Actualizar estado de la nueva query
+                    nueva_query->estado = EXEC;
+
+                    // Enviar la query al worker
+                    enviar_paquete_query(info.worker_index, nueva_query);
+
+                    // Actualizar tracking de prioridades
+                    actualizar_menor_prioridad_en_ejecucion(nueva_query, info.worker_index);
+
+                    log_trace(logger, "Se envía la query %d al Worker %d después del desalojo",
+                             nueva_query->id_query, info.worker_index);
+                }
+
+                log_trace(logger, "Desalojo completado. Worker %d ejecutando nueva query %d",
+                         info.worker_index, nueva_query ? nueva_query->id_query : -1);
 
                 break;
             }
