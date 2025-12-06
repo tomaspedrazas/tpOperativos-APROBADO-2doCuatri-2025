@@ -367,10 +367,40 @@ int buscar_worker_por_socket(int socket) {
 }
 
 void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
+    // Buscar la query en la cola de pendientes
+    log_trace(logger, "Haciendo lock de cola_queries para actualizar estado de query %d", id_query);
     pthread_mutex_lock(&cola_queries.mutex);
-    cola_queries.queries_pendientes[id_query]->estado = nuevo_estado;
+    log_trace(logger, "Lock de cola_queries adquirido para actualizar estado de query %d", id_query);
+    bool encontrada = false;
+    for (int i = 0; i < cola_queries.count; i++) {
+        if (cola_queries.queries_pendientes[i]->id_query == id_query) {
+            cola_queries.queries_pendientes[i]->estado = nuevo_estado;
+            encontrada = true;
+            break;
+        }
+    }
     pthread_mutex_unlock(&cola_queries.mutex);
-    log_info(logger, "Se actualizó el estado del query %d a %d", id_query, nuevo_estado);
+    log_trace(logger, "Lock de cola_queries liberado después de actualizar estado de query %d", id_query);
+
+    // Si no está en la cola, buscar en los workers
+    if (!encontrada) {
+        pthread_mutex_lock(&worker_mutex);
+        for (int i = 0; i < cantidad_workers; i++) {
+            if (array_workers[i].query_actual != NULL &&
+                array_workers[i].query_actual->id_query == id_query) {
+                array_workers[i].query_actual->estado = nuevo_estado;
+                encontrada = true;
+                break;
+            }
+        }
+        pthread_mutex_unlock(&worker_mutex);
+    }
+
+    if (encontrada) {
+        log_trace(logger, "Se actualizó el estado del query %d a %d", id_query, nuevo_estado);
+    } else {
+        log_warning(logger, "No se encontró la query %d para actualizar su estado a %d", id_query, nuevo_estado);
+    }
 }
 
 // Helper

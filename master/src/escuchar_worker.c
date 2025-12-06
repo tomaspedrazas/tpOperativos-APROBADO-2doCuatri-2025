@@ -61,7 +61,7 @@ void *manejar_worker(void *arg)
                 break;
             }
 
-            case READ_COMPLETADO: {
+            case READ_COMPLETADO_BLOQUE_ESCRITO: {
                 char** cadena = recibir_read_data(socket_cliente);
 
                 // Si cadena es NULL, hubo error al recibir (desconexión)
@@ -128,6 +128,8 @@ query_error_t recibir_error_query(int socket_cliente) {
     log_info(logger, "Se recibió el PC del query: %d", resultado.pc_query);
 
     memcpy(&resultado.codigo_error, buffer + offset, sizeof(op_code));
+
+
     log_info(logger, "Se recibió el motivo de error: %d", resultado.codigo_error);
 
     free(buffer);
@@ -162,6 +164,7 @@ query_finalizado_ok_t recibir_finalizacion_query_ok(int socket_cliente) {
     log_info(logger, "Se recibió el PC del query finalizado: %d", resultado.pc_query);
 
     free(buffer);
+    log_trace(logger,"CHECKPOINT 1");
     return resultado;
 }
 
@@ -222,7 +225,7 @@ void reenviar_finalizacion_ok_a_control(int socket_control, query_finalizado_ok_
 }
 
 void reenviar_read_data_a_control(int socket_control, int query_id, char** cadena) {
-    t_paquete* paquete = crear_paquete(READ_COMPLETADO);
+    t_paquete* paquete = crear_paquete(READ_COMPLETADO_BLOQUE_ESCRITO);
     
     int tamanio_cadena = strlen(*cadena) + 1;
     agregar_a_paquete(paquete, &tamanio_cadena, sizeof(int));
