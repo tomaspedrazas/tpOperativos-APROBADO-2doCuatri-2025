@@ -368,11 +368,13 @@ void* manejar_worker(void *arg) {
 
                 int numero_bloque_logico_a_escribir;
 
+                int largo_contenido;
+
                 void* contenido_a_escribir;
 
-                recibir_operacion_write(&nombre_file_a_escribir,&nombre_tag_a_escribir,&numero_bloque_logico_a_escribir,&query_id,socket_worker,&contenido_a_escribir);
+                recibir_operacion_write(&nombre_file_a_escribir,&nombre_tag_a_escribir,&numero_bloque_logico_a_escribir,&query_id,socket_worker,&contenido_a_escribir,&largo_contenido);
 
-                int operacion_write = escribir_bloque_logico_archivo(nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje,cantidad_bloques,query_id,contenido_a_escribir,block_size);
+                int operacion_write = escribir_bloque_logico_archivo(nombre_file_a_escribir,nombre_tag_a_escribir,numero_bloque_logico_a_escribir,punto_montaje,cantidad_bloques,query_id,contenido_a_escribir,block_size,largo_contenido);
 
                 switch(operacion_write)
                 {
@@ -575,12 +577,33 @@ void* manejar_worker(void *arg) {
 
                     case 16:
 
-                    t_paquete* paquete_read = crear_paquete(READ_COMPLETADO);
+                    t_paquete* paquete_read = crear_paquete(READ_COMPLETADO_BLOQUE_ESCRITO);
+
+                    log_info(logger,"Se arma el paquete con el read: READ_COMPLETADO_BLOQUE_ESCRITO para enviar de vuelta a WORKER");
 
                     agregar_a_paquete(paquete_read,contenido_a_leer,block_size);
 
                     enviar_paquete(paquete_read,socket_worker);
 
+                    log_info(logger,"Se MANDA  el paquete con el read: READ_COMPLETADO_BLOQUE_ESCRITO para enviar de vuelta a WORKER");
+
+                    eliminar_paquete(paquete_read);
+
+                    break;
+
+                    case 17:
+
+                    t_paquete* paquete_read_bloque_no_escrito = crear_paquete(READ_COMPLETADO_BLOQUE_NO_ESCRITO);
+
+                    log_info(logger,"Se arma el paquete con el read: READ_COMPLETADO_BLOQUE_NO_ESCRITO para enviar de vuelta a WORKER");
+
+                    agregar_a_paquete(paquete_read_bloque_no_escrito,contenido_a_leer,block_size);
+
+                    enviar_paquete(paquete_read_bloque_no_escrito,socket_worker);
+
+                    log_info(logger,"Se MANDA  el paquete con el read: READ_COMPLETADO_BLOQUE_NO_ESCRITO para enviar de vuelta a WORKER");
+
+                    eliminar_paquete(paquete_read_bloque_no_escrito);
 
                     break;
 
@@ -597,7 +620,7 @@ void* manejar_worker(void *arg) {
 
                 break;
 
-            case DELETE_FILE:
+        case DELETE_FILE:
 
                 usleep(retardo_operacion_entero * 1000);
 
@@ -1081,7 +1104,7 @@ void recibir_operacion_read(char** nombre_file_a_leer,char** nombre_tag_a_leer,i
 }
 
 
-void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_escribir,int* numero_bloque_logico,int* query_id,int socket_worker,void** contenido_a_escribir){
+void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_escribir,int* numero_bloque_logico,int* query_id,int socket_worker,void** contenido_a_escribir,int* largo_contenido){
 
     t_paquete* paquete = malloc(sizeof(t_paquete));
     
@@ -1163,7 +1186,7 @@ void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_e
     memcpy(numero_bloque_logico, stream + offset, sizeof(int));
     offset += sizeof(int);
 
-    log_info(logger,"Se recibio el numero del bloque logico %d a leer del FILE:TAG",
+    log_info(logger,"Se recibio el numero del bloque logico %d a escribir del FILE:TAG",
              *numero_bloque_logico);
 
 
@@ -1176,7 +1199,7 @@ void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_e
     memcpy(contenido, stream + offset, contenido_len);
     offset += contenido_len;
 
-    log_info(logger,"Se recibio contenido de tamaño %d (binario)", contenido_len);
+    log_info(logger,"Se recibio contenido de tamaño %d (binario) y el contenido %s", contenido_len,(char*) contenido);
 
 
     // --- QUERY ID ---
@@ -1190,6 +1213,7 @@ void recibir_operacion_write(char** nombre_file_a_escribir,char** nombre_tag_a_e
     *nombre_file_a_escribir = nombre_archivo;
     *nombre_tag_a_escribir = nombre_tag;
     *contenido_a_escribir = contenido;
+    *largo_contenido = contenido_len;
 
 
     // --- Limpieza controlada ---

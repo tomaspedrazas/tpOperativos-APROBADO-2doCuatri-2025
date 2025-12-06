@@ -12,6 +12,18 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
     string_append(&ruta_tag_a_leer,"/");
     string_append(&ruta_tag_a_leer,nombre_tag_a_leer);
 
+    char* ruta_metadata_tag_a_leer = string_duplicate(ruta_tag_a_leer);
+    string_append(&ruta_metadata_tag_a_leer,"/");
+    string_append(&ruta_metadata_tag_a_leer,"metadata.config");
+
+
+
+    t_tag_metadata* metadata_tag_a_leer = leer_metadata_tag_v2(ruta_metadata_tag_a_leer);
+
+    int bloque_fisico_asociado_al_logico = atoi(metadata_tag_a_leer->bloques_fisicos_asociados[numero_bloque_logico]);
+
+    log_trace(logger,"El bloque fisco asociado al logico a leer es %d",bloque_fisico_asociado_al_logico);
+
 
     if(!existe_directorio(ruta_file_a_leer)){
 
@@ -62,19 +74,34 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
 
 
+
+
     pthread_mutex_lock(&mutex_filesystem);
     *contenido_a_leer = leer_bloque_logico(ruta_a_leer_bloque_logico,(size_t) block_size,retardo_acceso_bloque_entero);
     pthread_mutex_unlock(&mutex_filesystem);
 
     log_info(logger,"##<%d> - Bloque Lógico Leído <%s>:<%s> - Número de Bloque: <%d>",query_id,nombre_file_a_leer,nombre_tag_a_leer,numero_bloque_logico);
 
-    if (contenido_a_leer != NULL) {
-    printf("Contenido del bloque:\n%s\n",(char*) *contenido_a_leer);
-    free(ruta_a_leer_bloque_logico);
-    free(ruta_file_a_leer);
-    free(ruta_tag_a_leer);
-    return 16;
+    if (contenido_a_leer != NULL && bloque_fisico_asociado_al_logico != 0)
+    {
+        imprimir_contenido_hex(*contenido_a_leer, block_size);
+        free(ruta_a_leer_bloque_logico);
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
+        // free(metadata_tag_a_leer);
+        return 16;
     }
+
+    if (contenido_a_leer != NULL && bloque_fisico_asociado_al_logico == 0)
+    {
+        // imprimir_contenido_hex(*contenido_a_leer, block_size);
+        free(ruta_a_leer_bloque_logico);
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
+        // free(metadata_tag_a_leer);
+        return 17;
+    }
+    
 
     free(ruta_file_a_leer);
     free(ruta_tag_a_leer);
@@ -87,7 +114,7 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
 
 
 
-int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque)
+int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag_a_escribir,int numero_bloque_logico_a_escribir,char* ruta_storage,int cantidad_bloques,int query_id,void* contenido_a_escribir,int tamanio_bloque,int largo_contenido)
 {
 
     char* ruta_file_a_escribir = string_duplicate(ruta_storage);
@@ -124,7 +151,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
     char* ruta_metadata_config = string_duplicate(ruta_tag_a_escribir);
     string_append(&ruta_metadata_config,"/metadata.config");
 
-    t_tag_metadata* tag_a_leer = malloc(sizeof(t_tag));
+    t_tag_metadata* tag_a_leer;
 
     tag_a_leer = leer_metadata_tag_v2(ruta_metadata_config);
 
@@ -222,7 +249,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
             ruta_bloque_fisico_a_escribir = obtener_ruta_bloque_fisico(directorio_bloques_fisicos,bloque_fisico);
 
             // escribir archivo físico ya lo hiciste antes y debe devolver éxito
-            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir,contenido_a_escribir,retardo_acceso_bloque_entero,block_size))
+            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir,contenido_a_escribir,retardo_acceso_bloque_entero,block_size,largo_contenido))
             {
                 log_error(logger, "No se pudo escribir archivo físico %s", ruta_bloque_fisico_a_escribir);
                 // manejar error (liberar bitmap, etc.)
@@ -276,7 +303,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
             ruta_bloque_fisico_a_escribir = obtener_bloque_fisico_desde_bloque_logico(ruta_a_leer_bloque_logico,ruta_directorio_bloque_fisicos);
 
-            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir,retardo_acceso_bloque_entero,block_size)) {
+            if (!escribir_en_archivo(ruta_bloque_fisico_a_escribir, contenido_a_escribir,retardo_acceso_bloque_entero,block_size,largo_contenido)) {
                 log_error(logger, "No se pudo escribir archivo físico %s", ruta_bloque_fisico_a_escribir);
                 // manejar error (liberar bitmap, etc.)
                 return 11;
@@ -302,7 +329,7 @@ int escribir_bloque_logico_archivo(char* nombre_file_a_escribir,char* nombre_tag
 
 }
 
-bool escribir_en_archivo(char* ruta, void* contenido, int retardo_acceso_bloque_entero, int tamanio_bloque) {
+bool escribir_en_archivo(char* ruta, void* contenido, int retardo_acceso_bloque_entero, int tamanio_bloque, int tamaño_real) {
 
     FILE* archivo = fopen(ruta, "wb");
     if (archivo == NULL) {
@@ -311,34 +338,23 @@ bool escribir_en_archivo(char* ruta, void* contenido, int retardo_acceso_bloque_
         return false;
     }
 
-    usleep(retardo_acceso_bloque_entero * 100); // Mantengo el retardo
+    usleep(retardo_acceso_bloque_entero * 100);
 
-    // Crear buffer lleno en 0
-    void* buffer = calloc(1, tamanio_bloque);
+    void* buffer = calloc(1, tamanio_bloque);   // bloque inicializado en 0
     if(buffer == NULL) {
         fclose(archivo);
-        log_error(logger, "Error en calloc: no se pudo reservar memoria");
         return false;
     }
 
-    // Copiar el contenido real dentro del buffer relleno en 0
-    memcpy(buffer, contenido, tamanio_bloque);
+    // copiar SOLO la parte real
+    memcpy(buffer, contenido, tamaño_real);
 
     size_t escrito = fwrite(buffer, 1, tamanio_bloque, archivo);
 
     free(buffer);
-
-    if (escrito != tamanio_bloque) {
-        log_error(logger,
-                 "Error al escribir en archivo '%s': escrito %zu de %d bytes (%s)",
-                 ruta, escrito, tamanio_bloque, strerror(errno));
-        fclose(archivo);
-        return false;
-    }
-
-    fflush(archivo);
     fclose(archivo);
-    return true;
+
+    return escrito == tamanio_bloque;
 }
 
 
@@ -539,6 +555,15 @@ bool bloque_fisico_esta_referenciado(char* ruta_files, int numero_bloque_fisico)
     }
 
     return false;
+}
+
+void imprimir_contenido_hex(void* contenido, int len) {
+    unsigned char* data = contenido;
+    printf("Contenido (hex): ");
+    for (int i = 0; i < len; i++) {
+        printf("%02X ", data[i]);
+    }
+    printf("\n");
 }
 
 

@@ -169,6 +169,27 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
             // no pudimos obtener frame
             return NULL;
         }
+
+        char* vict_file = tabla_frames[fidx].nombre_file;
+        char* vict_tag = tabla_frames[fidx].tag;
+        int vict_pag = tabla_frames[fidx].pagina;
+
+        // Recorremos todas las queries activas para avisar que esta página se va
+        for(int i = 0; i < list_size(tablas_queries); i++) {
+            t_gestion_query* q_temp = list_get(tablas_queries, i);
+            t_file_tag_gestion* ft_temp = buscar_file_tag_en_tabla(q_temp, vict_file, vict_tag);
+
+            if(ft_temp != NULL) {
+                t_pagina* p_temp = buscar_pagina(ft_temp, vict_pag);
+                if(p_temp != NULL) {
+                    p_temp->bit_presencia = 0;
+                    p_temp->frame_asignado = -1;
+                    // Opcional: p_temp->bit_modificado = 0; (ya se persistió si era necesario)
+                }
+            }
+        }
+
+
         log_info(logger,
         "## Query %d: Se reemplaza la página <%s:%s>/<%d> por la <%s:%s><%d>",
         query->id_query, tabla_frames[fidx].nombre_file, tabla_frames[fidx].tag, tabla_frames[fidx].pagina,
@@ -347,24 +368,47 @@ int seleccionar_victima_lru() {
 }
 
 int seleccionar_victima_clock_m() {
-    while (1) {
+    int vueltas = 0;
+
+
+    while (vueltas < 2) {
 
         t_frame* f = &tabla_frames[puntero_clock];
 
         if (f->ocupado) {
 
-            // Caso ideal (U=0, M=0)
-            if (!f->bit_uso && !f->bit_modificado)
-                return puntero_clock;
+            
+            if (vueltas == 0) {
+                if (!f->bit_uso && !f->bit_modificado)
+                    return puntero_clock;
+            }
 
-            // Si U=1 ⇒ lo bajo a 0 para la próxima vuelta
+            
+            else {
+                if (!f->bit_uso && f->bit_modificado)
+                    return puntero_clock;
+            }
+
+            
             if (f->bit_uso)
                 f->bit_uso = false;
         }
 
-        // Avanzo el puntero
+ 
         puntero_clock = (puntero_clock + 1) % cantidad_frames;
+
+ 
+        if (puntero_clock == 0)
+            vueltas++;
     }
+
+   
+    for (int i = 0; i < cantidad_frames; i++) {
+        if (tabla_frames[i].ocupado)
+            return i;
+    }
+
+    return -1; 
 }
 
 uint64_t get_timestamp_ms() {

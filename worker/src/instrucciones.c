@@ -755,14 +755,17 @@ int enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_qu
 
 }
 
-bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storage,int tamanio_pagina,int numero_pagina){
-
+bool recibir_contenido_pagina_desde_storage(void** contenido, int conexion_storage, int tamanio_pagina, int numero_pagina)
+{
     t_paquete* paquete = malloc(sizeof(t_paquete));
     
     if (!paquete) {
         log_error(logger, "Fallo al reservar memoria para paquete.");
         return false;
     }
+
+    
+    // paquete->codigo_operacion = READ_COMPLETADO;
 
     paquete->buffer = malloc(sizeof(t_buffer));
     if (!paquete->buffer) {
@@ -774,6 +777,7 @@ bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storag
     size_t size_tmp = 0;
     int size_recv = recv(conexion_storage, &size_tmp, sizeof(size_t), MSG_WAITALL);
     paquete->buffer->size = size_tmp;
+
     if (size_recv <= 0) {
         log_error(logger, "[WORKER] Error al recibir tamaño del buffer");
         free(paquete->buffer);
@@ -793,35 +797,37 @@ bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storag
 
     int bytes_stream = recv(conexion_storage, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
     if (bytes_stream <= 0) {
-        log_error(logger, "[WORKER] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        log_error(logger, "[WORKER] Falló al recibir stream desde STORAGE. Bytes: %d | errno: %s",
+                 bytes_stream, strerror(errno));
         free(paquete->buffer->stream);
         free(paquete->buffer);
         free(paquete);
         return false;
     }
 
-    if (bytes_stream != tamanio_pagina)
-    {
-        log_warning(logger, "[WORKER] Storage devolvió %d bytes, se esperaban %d", bytes_stream, tam_pagina);
+    if (bytes_stream != tamanio_pagina) {
+        log_warning(logger, "[WORKER] Storage devolvió %d bytes, se esperaban %d",
+                    bytes_stream, tamanio_pagina);
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
         return false;
     }
 
-    if (bytes_stream == tamanio_pagina)
-    {
-        log_info(logger,"[WORKER] Página %d leída de Storage: %d bytes recibidos",
-             numero_pagina,bytes_stream);
+    // *** FIX IMPORTANTE ***
+    // Copiamos exactamente lo que Storage mandó → puede incluir '0', letras o cualquier byte
+    memcpy(*contenido, paquete->buffer->stream, tamanio_pagina);
 
-             return true;
-    }
+    log_info(logger,
+        "[WORKER] Página %d leída correctamente (%d bytes). Guardada en memoria interna.",
+        numero_pagina, bytes_stream);
 
-    else {
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
 
-        return false;
-
-    
-    }
-
- }
+    return true;
+}
     
     /*
 
