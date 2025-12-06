@@ -104,37 +104,101 @@ void* prioridades() {
         // Decidir si ejecutar directamente o desalojar
         if (hay_worker_disponible()) {
             int worker_idx = encontrar_worker_disponible();
+            log_trace(logger, "Se encontró un worker disponible, enviando query %d según planificación", query->id_query);
             enviar_query_a_worker(worker_idx, query);
         } else {
-            pthread_mutex_lock(&exec_tracking_mutex);
-            
-            if (query->prioridad < menor_prioridad_en_ejecucion) {
-                // Desalojar
-                desalojar_worker(worker_con_menor_prioridad, query);
-
-                // LOG OBLIGATORIO MASTER 6
-                log_info(logger, "## Se desaloja la Query %d (%d) y comienza a ejecutar la Query %d (%d) en el Worker %d",
-                         array_workers[worker_con_menor_prioridad].query_actual->id_query,
-                         array_workers[worker_con_menor_prioridad].query_actual->prioridad,
-                         query->id_query,
-                         query->prioridad,
-                         worker_con_menor_prioridad);
-
-                pthread_mutex_unlock(&exec_tracking_mutex);
-            } else {
-                pthread_mutex_unlock(&exec_tracking_mutex);
-
+            if (!evaluar_y_desalojar_si_corresponde(query)) {
                 // Volver a encolar la query porque no pudimos ejecutarla
                 // agregar_query_a_cola ya maneja el mutex internamente
+                log_trace(logger, "Volviendo a encolar query %d porque no se desalojó ningún worker", query->id_query);
                 agregar_query_a_cola(query);
 
                 sem_post(&semaforo_queries);  // Restaurar semáforo
                 
                 // Esperar a que se libere un worker
+                // TODO: Me parece que esto no es correcto, porque si llega una query nueva con mayor prioridad se queda esperando un worker desocupado
                 sem_wait(&semaforo_workers_desocupados);
             }
         }
     }
+}
+
+// Si la query nueva tiene mayor prioridad que la menor en ejecución, desalojar
+// Returns: true si se desalojó, false si no
+bool evaluar_y_desalojar_si_corresponde(t_query *nueva_query) {
+    pthread_mutex_lock(&exec_tracking_mutex);
+    bool desalojar = nueva_query->prioridad < menor_prioridad_en_ejecucion;
+    if (desalojar) {
+    desalojar_worker(worker_con_menor_prioridad, nueva_query);
+
+    // LOG OBLIGATORIO MASTER 6
+    log_info(logger, "## Se desaloja la Query %d (%d) y comienza a ejecutar la Query %d (%d) en el Worker %d",
+                array_workers[worker_con_menor_prioridad].query_actual->id_query,
+                array_workers[worker_con_menor_prioridad].query_actual->prioridad,
+                nueva_query->id_query,
+                nueva_query->prioridad,
+                worker_con_menor_prioridad);
+    }
+    pthread_mutex_unlock(&exec_tracking_mutex);
+    return desalojar;
+}
+
+bool evaluar_y_desalojar_si_corresponde_global(){
+
+    // TODO: se analiza solo el worker con menor prioridad, puede pasar que haya otra query con mayor prioridad que la que está en otro worker de mayor prioridad
+    // Buscar la query READY con mayor prioridad en la cola
+    pthread_mutex_lock(&cola_queries.mutex);
+    t_query* query_ready_mayor_prioridad = NULL;
+
+    for (int i = 0; i < cola_queries.count; i++){
+        t_query* query = cola_queries.queries_pendientes[i];
+
+        if (query->estado == READY){
+            if (query_ready_mayor_prioridad == NULL ||
+                query->prioridad < query_ready_mayor_prioridad->prioridad){
+                query_ready_mayor_prioridad = query;
+            }
+        }
+    }
+    pthread_mutex_unlock(&cola_queries.mutex);
+
+    // Si no hay queries en READY, no hay nada que hacer
+    if (query_ready_mayor_prioridad == NULL){
+        return false;
+    }
+
+    // Buscar la query en ejecución con menor prioridad (mayor número)
+    pthread_mutex_lock(&worker_mutex);
+    t_query* query_menor_prioridad_exec = NULL;
+    int worker_con_menor_prioridad = -1;
+
+    for (int i = 0; i < cantidad_workers; i++){
+        if (array_workers[i].query_actual != NULL){
+            if (query_menor_prioridad_exec == NULL ||
+                array_workers[i].query_actual->prioridad > query_menor_prioridad_exec->prioridad){
+                query_menor_prioridad_exec = array_workers[i].query_actual;
+                worker_con_menor_prioridad = i;
+            }
+        }
+    }
+    pthread_mutex_unlock(&worker_mutex);
+
+    // Desalojar si hay una query READY con mayor prioridad que la de menor prioridad ejecutando
+    if (query_menor_prioridad_exec != NULL &&
+        query_ready_mayor_prioridad->prioridad < query_menor_prioridad_exec->prioridad){
+
+        // IMPORTANTE: Remover la query de la cola ANTES de enviarla al worker
+        log_trace(logger, "Removiendo query %d de la cola de queries pendientes para desalojar worker %d", 
+                  query_ready_mayor_prioridad->id_query, worker_con_menor_prioridad);
+        /*pthread_mutex_lock(&cola_queries.mutex);
+        remover_query_de_cola(query_ready_mayor_prioridad);
+        pthread_mutex_unlock(&cola_queries.mutex);*/
+
+        desalojar_worker(worker_con_menor_prioridad, query_ready_mayor_prioridad);
+        return true;
+    }
+
+    return false;
 }
 
 t_query *obtener_query_mayor_prioridad() {
@@ -154,85 +218,54 @@ t_query *obtener_query_mayor_prioridad() {
 
 void desalojar_worker(int worker_idx, t_query *nueva_query){
     log_info(logger, "Desalojando query del Worker %d", array_workers[worker_idx].identificador);
-    
+
     // 1. Obtener la query actual que será desalojada
+
     pthread_mutex_lock(&worker_mutex);
     t_query *query_desalojada = array_workers[worker_idx].query_actual;
     pthread_mutex_unlock(&worker_mutex);
-    
+
     if (query_desalojada == NULL) {
         log_error(logger, "Error: Se intentó desalojar un worker sin query asignada");
         return;
     }
-    
-    // 2. Enviar señal de desalojo al worker
+
+    // 3. Enviar señal de desalojo al worker
     t_paquete *paquete_desalojo = crear_paquete(DESALOJAR_QUERY);
     enviar_paquete(paquete_desalojo, array_workers[worker_idx].socket);
     eliminar_paquete(paquete_desalojo);
-    
-    log_info(logger, "Señal de desalojo enviada al Worker %d", array_workers[worker_idx].identificador);
-    
-    // 3. Recibir PC del worker
-    op_code cod_op = recibir_codigo_operacion(array_workers[worker_idx].socket);
-    if (cod_op != FINALIZACION_QUERY_DESALOJADA) {
-        log_error(logger, "Error: Se esperaba FINALIZACION_QUERY_DESALOJADA tras desalojo, se recibió %d", cod_op);
-        return;
-    }
-    
-    // Recibir el tamaño del buffer
-    size_t buffer_size;
-    recv(array_workers[worker_idx].socket, &buffer_size, sizeof(size_t), MSG_WAITALL);
-    
-    // Recibir el PC
-    uint32_t pc_recibido;
-    recv(array_workers[worker_idx].socket, &pc_recibido, sizeof(uint32_t), MSG_WAITALL);
-    
-    log_info(logger, "PC recibido del Worker %d: %d", array_workers[worker_idx].identificador, pc_recibido);
-    
-    // 4. Actualizar PC de la query desalojada
-    query_desalojada->pc_query = pc_recibido;
-    
-    // 5. Cambiar estado de la query desalojada a READY
-    query_desalojada->estado = READY;
-    
-    // 6. Volver a agregar la query desalojada a la cola
+
+    log_info(logger, "## Se desaloja la Query %d (con prioridad %d) del Worker %d",
+            query_desalojada->id_query, query_desalojada->prioridad, array_workers[worker_idx].identificador);
+
+
+    // 4. La respuesta FINALIZACION_QUERY_DESALOJADA será manejada por el thread manejar_worker
+    // El thread manejar_worker se encargará de:
+    //   - Recibir el PC actualizado del worker
+    //   - Actualizar el PC y estado de la query desde query_siendo_desalojada
+    //   - Re-encolar la query desalojada
+    //   - Limpiar query_siendo_desalojada
+    //
+    // 5. Esperar un momento para que el worker procese completamente el desalojo
+    // y el thread manejar_worker re-encole la query desalojada antes de enviar la nueva
+    //usleep(100000); // 100ms de delay
+
+    log_trace(logger, "Removiendo query %d de la cola de queries pendientes para enviar al worker %d después de desalojar", 
+              nueva_query->id_query, worker_idx);
     pthread_mutex_lock(&cola_queries.mutex);
-    
-    // Expandir la cola si es necesario
-    if (cola_queries.count >= cola_queries.capacity) {
-        cola_queries.capacity *= 2;
-        cola_queries.queries_pendientes = realloc(cola_queries.queries_pendientes, 
-                                                  sizeof(t_query*) * cola_queries.capacity);
-    }
-    
-    // Agregar al final de la cola
-    cola_queries.queries_pendientes[cola_queries.count] = query_desalojada;
-    cola_queries.count++;
-    
+    remover_query_de_cola(nueva_query);
     pthread_mutex_unlock(&cola_queries.mutex);
-    
-    // Señalizar que hay una nueva query en la cola
-    sem_post(&semaforo_queries);
-    
-    log_info(logger, "Query %d desalojada y devuelta a READY con PC=%d", 
-             query_desalojada->id_query, query_desalojada->pc_query);
-    
-    // 8. Enviar nueva query al mismo worker inmediatamente
-    nueva_query->estado = EXEC;
 
-    pthread_mutex_lock(&worker_mutex);
-    array_workers[worker_idx].query_actual = nueva_query;
-    pthread_mutex_unlock(&worker_mutex);
+    enviar_query_a_worker(worker_idx, nueva_query);
 
-    // Enviar el paquete al worker
-    enviar_paquete_query(worker_idx, nueva_query);
+    log_info(logger, "Se está enviando la query %d al Worker %d después de desalojar", nueva_query->id_query, array_workers[worker_idx].identificador);
+
+    // 7. Actualizar tracking de menor prioridad
+    //actualizar_menor_prioridad_en_ejecucion(nueva_query, worker_idx);
 
     log_info(logger, "Nueva query %d (prioridad %d) enviada al Worker %d",
              nueva_query->id_query, nueva_query->prioridad, array_workers[worker_idx].identificador);
 
-    // 9. Actualizar tracking de menor prioridad
-    buscar_query_menor_prioridad();
-    
     log_info(logger, "Desalojo completado exitosamente");
 }
 

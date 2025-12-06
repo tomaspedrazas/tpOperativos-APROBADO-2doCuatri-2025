@@ -27,6 +27,7 @@ typedef struct
     int pc;
     int identificador;
     t_query* query_actual;
+    t_query* query_siendo_desalojada;  // Temporal para proceso de desalojo
 } worker;
 
 typedef struct {

@@ -78,13 +78,48 @@ void *manejar_worker(void *arg)
                     break;
                 }
 
-                log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control",
-                        info.query_id, info.worker_index);
+                // LOG OBLIGATORIO MASTER 10
+                //log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", info.query_id, info.worker_index);
 
                 reenviar_read_data_a_control(info.socket_control, info.query_id, cadena, file_tag);
 
-                // LOG OBLIGATORIO MASTER 10
-                log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", info.query_id, info.worker_index);
+                break;
+            }
+
+            case FINALIZACION_QUERY_DESALOJADA: {
+                query_finalizado_ok_t desalojada_info = recibir_finalizacion_query_ok(socket_cliente);
+
+                // Si id_query es 0, hubo error al recibir (desconexión)
+                if (desalojada_info.id_query == 0) {
+                    desconectado = true;
+                    break;
+                }
+
+                worker_info_t info = obtener_info_worker(socket_cliente);
+                if (info.worker_index == -1) break;
+
+                log_info(logger, "Query %d desalojada en Worker %d. PC final: %d",
+                         desalojada_info.id_query, info.worker_index, desalojada_info.pc_query);
+
+                // Obtener la query que fue desalojada
+                pthread_mutex_lock(&worker_mutex);
+                t_query *query_desalojada = array_workers[info.worker_index].query_actual;
+                pthread_mutex_unlock(&worker_mutex);
+
+                if (query_desalojada != NULL) {
+                    // Actualizar el PC de la query con el PC recibido del worker
+                    query_desalojada->pc_query = desalojada_info.pc_query;
+                    query_desalojada->estado = READY;
+
+                    agregar_query_a_cola(query_desalojada);
+
+                    log_info(logger, "Query %d re-encolada con PC %d", query_desalojada->id_query, query_desalojada->pc_query);
+                }
+
+                // NO llamar a liberar_worker() porque el worker ya tiene asignada la nueva query
+                // El planificador ya llamó a desalojar_worker() que setea query_actual a la nueva query
+                // Solo loguear que el desalojo está completo
+                log_info(logger, "Desalojo completado. Worker %d continúa con la nueva query.", info.worker_index);
 
                 break;
             }
@@ -242,7 +277,7 @@ void recibir_read_data(int socket_cliente, char*** _cadena, char*** _file_tag) {
     (*file_tag)[tamanio_file_tag] = '\0';
     offset += tamanio_file_tag;
 
-    log_trace(logger, "Master recibió de Worker: tamanio=%d, file:tag='%s', contenido='%s'", tamanio_file_tag, *file_tag, *cadena);
+    //log_trace(logger, "Master recibió de Worker: tamanio=%d, file:tag='%s', contenido='%s'", tamanio_file_tag, *file_tag, *cadena);
 
     free(buffer);
     *_cadena = cadena;;

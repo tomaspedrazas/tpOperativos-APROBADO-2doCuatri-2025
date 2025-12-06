@@ -242,6 +242,7 @@ void enviar_query_a_worker(int worker_index, t_query *query) {
     array_workers[worker_index].query_actual = query;
     pthread_mutex_unlock(&worker_mutex);
 
+    log_info(logger, "Se está enviando la query %d al Worker %d", query->id_query, array_workers[worker_index].identificador);
     // Actualizar tracking de menor prioridad
     actualizar_menor_prioridad_en_ejecucion(query, worker_index);
 
@@ -306,13 +307,18 @@ void liberar_worker(int worker_index){
     array_workers[worker_index].query_actual = NULL;
     pthread_mutex_unlock(&worker_mutex);
 
+    log_trace(logger, "Liberando query %d de la memoria. Worker %d (index %d) liberado.", 
+              query_a_liberar != NULL ? query_a_liberar->id_query : -1, 
+              array_workers[worker_index].identificador, worker_index);
+
     // Liberar la memoria de la query
     if (query_a_liberar != NULL) {
         if (query_a_liberar->path_query != NULL) {
             free(query_a_liberar->path_query);
         }
         free(query_a_liberar);
-        log_trace(logger, "Query liberada de la memoria");
+        log_trace(logger, "Query liberada de la memoria, nuevos valores: query_id=%d, prioridad=%d", 
+                  query_a_liberar->id_query, query_a_liberar->prioridad);
     }
 
     // Actualizar métricas para algoritmo de prioridades
@@ -433,9 +439,15 @@ worker_info_t obtener_info_worker(int socket_cliente) {
 
     pthread_mutex_lock(&worker_mutex);
 
-    info.worker_index = worker_index;
-    info.socket_control = array_workers[worker_index].query_actual->socket_control;
-    info.query_id = array_workers[worker_index].query_actual->id_query;
+    // Verificar que query_actual no sea NULL antes de acceder a sus campos
+    if (array_workers[worker_index].query_actual != NULL) {
+        info.worker_index = worker_index;
+        info.socket_control = array_workers[worker_index].query_actual->socket_control;
+        info.query_id = array_workers[worker_index].query_actual->id_query;
+    } else {
+        log_trace(logger, "El worker %d no tiene query_actual asignada", worker_index);
+        info.worker_index = worker_index;
+    }
 
     pthread_mutex_unlock(&worker_mutex);
     return info;

@@ -48,5 +48,5 @@ declare -a modules=(
 
 for cmd in "${modules[@]}"; do
     gnome-terminal -- bash -c "$cmd; exec bash"
-    sleep 1
+    sleep 0.1
 done
