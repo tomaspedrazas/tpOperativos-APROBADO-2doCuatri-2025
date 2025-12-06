@@ -3,7 +3,7 @@
 
 #define MAX_WORKERS 10
 
-void conexiones_master()
+void inicializar_semaforos_y_estructuras()
 {
     // Inicializar el semáforo de queries pendientes (comienza en 0 - bloqueado)
     sem_init(&semaforo_queries, 0, 0);
@@ -14,6 +14,11 @@ void conexiones_master()
     workers_desocupados.workers_desocupados = malloc(sizeof(worker*) * MAX_WORKERS);
     workers_desocupados.count = 0;
 
+    log_trace(logger, "Semáforos y estructuras inicializadas");
+}
+
+void conexiones_master()
+{
     servidor_master = iniciar_servidor(puerto_escucha);
 
     pthread_t hilo_master;
@@ -231,6 +236,7 @@ void query_control_desconectado(int socket_cliente) {
             pthread_mutex_unlock(&cola_queries.mutex);
 
             // Decrementar el semáforo de queries pendientes
+            //log_error(logger, "Señal de semáforo de queries pendiente decrementada por desconexión de Query Control"); // TODO: ELIMINAR
             sem_wait(&semaforo_queries);
         }
     }

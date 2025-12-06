@@ -31,6 +31,9 @@ int main(int argc, char* argv[]) {
 
     puerto_escucha_num = atoi(puerto_escucha);
 
+    // IMPORTANTE: Inicializar semáforos ANTES de crear hilos que los usan
+    inicializar_semaforos_y_estructuras();
+
     iniciar_planificador();
 
     pthread_t hilo_aging;
