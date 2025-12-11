@@ -171,7 +171,6 @@ t_query *recibir_query_del_control(int socket_cliente)
 
     free(buffer);
 
-    //TODO
     query_recibida->id_query = contador_querys + 1;
     contador_querys++;
 
@@ -254,9 +253,9 @@ void enviar_query_a_worker(int worker_index, t_query *query) {
 }
 
 void agregar_query_a_cola(t_query *query, bool post) {
-    log_trace(logger, "Haciendo lock de cola_queries para agregar query %d", query->id_query);
+    //log_trace(logger, "Haciendo lock de cola_queries para agregar query %d", query->id_query);
     pthread_mutex_lock(&cola_queries.mutex);
-    log_trace(logger, "Lock de cola_queries adquirido para agregar query %d", query->id_query);
+    //log_trace(logger, "Lock de cola_queries adquirido para agregar query %d", query->id_query);
     
     // Inicializar la cola si es necesario
     if (cola_queries.queries_pendientes == NULL) {
@@ -277,7 +276,7 @@ void agregar_query_a_cola(t_query *query, bool post) {
     cola_queries.count++;
     
     pthread_mutex_unlock(&cola_queries.mutex);
-    log_trace(logger, "Lock de cola_queries liberado después de agregar query %d", query->id_query);
+    //log_trace(logger, "Lock de cola_queries liberado después de agregar query %d", query->id_query);
     
     // Señalizar que hay una nueva query disponible
     if (post) {

@@ -53,8 +53,12 @@ void *manejar_worker(void *arg)
 
                 // LOG OBLIGATORIO MASTER 9
                 log_info(logger,"## Se terminó la Query %d en el Worker %d", finalizado_info.id_query, info.worker_index);
-
+                log_warning(logger, "Se va a liberar la query %d", array_workers[info.worker_index].query_actual->id_query);
                 liberar_worker(info.worker_index);
+
+                /*pthread_mutex_lock(&cola_queries.mutex);
+                remover_query_de_cola(array_workers[info.worker_index].query_actual);
+                pthread_mutex_unlock(&cola_queries.mutex);*/
 
                 reenviar_finalizacion_ok_a_control(info.socket_control, finalizado_info);
                 cerrar_socket(info.socket_control);
@@ -78,8 +82,8 @@ void *manejar_worker(void *arg)
                     break;
                 }
 
-                // LOG OBLIGATORIO MASTER 10 TODO: HABILITAR
-                //log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", info.query_id, info.worker_index);
+                // LOG OBLIGATORIO MASTER 10
+                log_info(logger, "## Se envía un mensaje de lectura de la Query %d en el Worker %d al Query Control", info.query_id, info.worker_index);
 
                 reenviar_read_data_a_control(info.socket_control, info.query_id, cadena, file_tag);
 
@@ -98,31 +102,32 @@ void *manejar_worker(void *arg)
                 worker_info_t info = obtener_info_worker(socket_cliente);
                 if (info.worker_index == -1) break;
 
-                log_trace(logger, "Query %d desalojada en Worker %d. PC final: %d",
-                         desalojada_info.id_query, info.worker_index, desalojada_info.pc_query);
-
                 // Obtener ambas queries
                 pthread_mutex_lock(&worker_mutex);
                 t_query *query_desalojada = array_workers[info.worker_index].query_siendo_desalojada;
                 t_query *nueva_query = array_workers[info.worker_index].query_actual;
                 pthread_mutex_unlock(&worker_mutex);
 
+                log_trace(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] Query %d desalojada en Worker %d para ejecutar query %d. PC final: %d",
+                         desalojada_info.id_query, info.worker_index, nueva_query ? nueva_query->id_query : -1, desalojada_info.pc_query);
+
                 if (query_desalojada != NULL) {
                     // Actualizar el PC de la query desalojada
                     query_desalojada->pc_query = desalojada_info.pc_query;
                     query_desalojada->estado = READY;
 
-                    // Re-encolar la query desalojada
-                    agregar_query_a_cola(query_desalojada, true);
+                    // Re-encolar la query desalojada SIN hacer sem_post todavía
+                    // Lo haremos después de enviar la nueva query para evitar race condition
+                    agregar_query_a_cola(query_desalojada, false);
 
-                    log_trace(logger, "Query %d re-encolada con PC %d", query_desalojada->id_query, query_desalojada->pc_query);
+                    log_trace(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] Query %d re-encolada con PC %d", query_desalojada->id_query, query_desalojada->pc_query);
 
                     // Limpiar el campo temporal
                     pthread_mutex_lock(&worker_mutex);
                     array_workers[info.worker_index].query_siendo_desalojada = NULL;
                     pthread_mutex_unlock(&worker_mutex);
                 } else {
-                    log_error(logger, "No se encontró query_siendo_desalojada para Worker %d", info.worker_index);
+                    log_error(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] No se encontró query_siendo_desalojada para Worker %d", info.worker_index);
                 }
 
                 // AHORA enviar la nueva query (después de procesar el desalojo)
@@ -130,24 +135,31 @@ void *manejar_worker(void *arg)
                     // Actualizar estado de la nueva query
                     nueva_query->estado = EXEC;
 
-                    // Enviar la query al worker
-                    enviar_paquete_query(info.worker_index, nueva_query);
-
                     // Actualizar tracking de prioridades
                     actualizar_menor_prioridad_en_ejecucion(nueva_query, info.worker_index);
 
-                    log_trace(logger, "Se envía la query %d al Worker %d después del desalojo",
+                    // Enviar la query al worker
+                    enviar_paquete_query(info.worker_index, nueva_query);
+
+                    log_trace(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] Se envía la query %d al Worker %d después del desalojo",
                              nueva_query->id_query, info.worker_index);
                 }
 
-                log_trace(logger, "Desalojo completado. Worker %d ejecutando nueva query %d",
-                         info.worker_index, nueva_query ? nueva_query->id_query : -1);
+                // AHORA sí hacer sem_post para la query desalojada, después de que la nueva esté ejecutándose
+                // Esto evita que el aging/planificador se despierte antes de que la nueva query esté realmente en EXEC
+                if (query_desalojada != NULL) {
+                    sem_post(&semaforo_queries);
+                    log_trace(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] sem_post realizado para query desalojada %d", query_desalojada->id_query);
+                }
+
+                log_trace(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] Desalojo completado. Worker %d (%d) ejecutando nueva query %d",
+                         info.worker_index, array_workers[info.worker_index].identificador, nueva_query ? nueva_query->id_query : -1);
 
                 break;
             }
 
             default:
-                log_error(logger, "Código de operación desconocido del worker: %d", cod_op);
+                log_error(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] Código de operación desconocido del worker: %d", cod_op);
                 break;
         }
 

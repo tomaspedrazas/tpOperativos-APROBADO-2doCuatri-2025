@@ -236,7 +236,6 @@ void query_control_desconectado(int socket_cliente) {
             pthread_mutex_unlock(&cola_queries.mutex);
 
             // Decrementar el semáforo de queries pendientes
-            //log_error(logger, "Señal de semáforo de queries pendiente decrementada por desconexión de Query Control"); // TODO: ELIMINAR
             sem_wait(&semaforo_queries);
         }
     }
