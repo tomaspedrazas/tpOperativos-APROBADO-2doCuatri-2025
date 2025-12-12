@@ -260,7 +260,7 @@ int borrar_directorio_recursivo(char *path) {
 
         // Borrar archivo o directorio vacío
         if (remove(ruta_completa) != 0) {
-            perror("Error eliminando archivo o directorio");
+            // perror("Error eliminando archivo o directorio");
         }
     }
 

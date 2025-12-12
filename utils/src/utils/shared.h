@@ -47,7 +47,7 @@ typedef enum {
     TAG_NO_EXISTENTE = 21, //No existe el nombre del tag enviado desde Worker para operar sobre el TAG
     FILE_TAG_EN_ESTADO_COMMITED_NO_PUEDE_MODIFICARSE = 22, //No se puede hacer ninguna operacion de modificacion/escritura sobre un FILE:TAG en estado COMMITED,
     OK_OPERACION = 23,
-    READ_COMPLETADO = 24,
+    READ_COMPLETADO_BLOQUE_ESCRITO = 24,
     DESALOJAR_QUERY = 25, //el master envia solicitud de desalojo al worker
     BLOQUE_LOGICO_INEXISTENTE = 26, //No existe el bloque logico enviado por worker en FILE:TAG especificado
     SIN_BLOQUES_FISICOS_DISPONIBLES = 27, //Todos los bloques fisicos del Filesystem estan ocupados y referenciados por algun bloque logico
@@ -55,7 +55,10 @@ typedef enum {
     ERROR_AL_ABRIR_METADATA_CONFIG_FILE_TAG = 29, //No se pudo abrir el METADATA.config del FILE:TAG
     FINALIZACION_QUERY_ERROR = 30, //una query finaliza con error
     FINALIZACION_QUERY_DESALOJADA = 31, //el worker envia query desalojada al master
-    LECTURA_POR_FUERA_FILE_TAG = 32 //Se quiere leer un bloque logico que no existe en el FILE:TAG
+    LECTURA_POR_FUERA_FILE_TAG = 32, //Se quiere leer un bloque logico que no existe en el FILE:TAG
+    READ_COMPLETADO_BLOQUE_NO_ESCRITO = 33,
+    ERROR_EN_WRITE = 34,
+    ERROR_EN_READ = 35
 }op_code;
 
 typedef enum{

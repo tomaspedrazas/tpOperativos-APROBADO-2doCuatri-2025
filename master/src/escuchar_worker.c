@@ -236,6 +236,7 @@ query_finalizado_ok_t recibir_finalizacion_query_ok(int socket_cliente) {
     log_trace(logger, "Se recibió el PC del query finalizado: %d", resultado.pc_query);
 
     free(buffer);
+    log_trace(logger,"CHECKPOINT 1");
     return resultado;
 }
 

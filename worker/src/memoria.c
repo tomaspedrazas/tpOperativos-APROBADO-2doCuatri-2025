@@ -18,7 +18,7 @@ void inicializar_memoria() {
         exit(EXIT_FAILURE);
     }
 
-    memset(memoria_principal, 0, tam_memoria);
+    memset(memoria_principal, '0', tam_memoria);
     log_info(logger, "Memoria del Worker inicializada (%d bytes, %d frames)", tam_memoria, cantidad_frames);
 }
 
@@ -144,6 +144,7 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
         if (pag == NULL) return NULL; // fallo malloc interno
     }
 
+
     // 2) Si ya está cargada en memoria, actualizar metadata de frame y devolver
     if (pag->bit_presencia && pag->frame_asignado >= 0) {
         int fidx = pag->frame_asignado;
@@ -168,6 +169,27 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
             // no pudimos obtener frame
             return NULL;
         }
+
+        char* vict_file = tabla_frames[fidx].nombre_file;
+        char* vict_tag = tabla_frames[fidx].tag;
+        int vict_pag = tabla_frames[fidx].pagina;
+
+        // Recorremos todas las queries activas para avisar que esta página se va
+        for(int i = 0; i < list_size(tablas_queries); i++) {
+            t_gestion_query* q_temp = list_get(tablas_queries, i);
+            t_file_tag_gestion* ft_temp = buscar_file_tag_en_tabla(q_temp, vict_file, vict_tag);
+
+            if(ft_temp != NULL) {
+                t_pagina* p_temp = buscar_pagina(ft_temp, vict_pag);
+                if(p_temp != NULL) {
+                    p_temp->bit_presencia = 0;
+                    p_temp->frame_asignado = -1;
+                    // Opcional: p_temp->bit_modificado = 0; (ya se persistió si era necesario)
+                }
+            }
+        }
+
+
         log_info(logger,
         "## Query %d: Se reemplaza la página <%s:%s>/<%d> por la <%s:%s><%d>",
         query->id_query, tabla_frames[fidx].nombre_file, tabla_frames[fidx].tag, tabla_frames[fidx].pagina,
@@ -215,19 +237,26 @@ t_pagina* obtener_o_crear_pagina_global(t_file_tag_gestion* ft, int nro_pagina,t
 
     // 5) fidx ahora contiene un frame disponible; cargar la página desde Storage al frame
     void* destino = frame_address(fidx);
-    bool ok = enviar_read_a_storage(ft->nombre_file, ft->tag, nro_pagina, destino,query,conexion_storage,tam_pagina);
+    int respuesta_storage = enviar_read_a_storage(ft->nombre_file, ft->tag, nro_pagina, destino,query,conexion_storage,tam_pagina);
 
-    if (ok == false) {
-        // Si Storage dice que no existe (p. ej. página nueva tras CREATE) o hubo error,
-        // inicializamos el frame en cero para evitar leer basura.
-        memset(destino, 0, tam_pagina);
-        // no consideramos esto un error fatal: la página queda en memoria inicializada a 0
+    if (respuesta_storage == 0) {
+        log_error(logger,
+            "Query %d: Página %d fuera del límite en Storage para %s:%s",
+            query->id_query, nro_pagina, ft->nombre_file, ft->tag);
 
-        pag = NULL;
-        
-        return pag;
-        //SE DEBE ENVIAR UNA ORDEN DE DESALOJO DE LA QUERY A MASTER
+        return NULL;
     }
+    
+
+    if (respuesta_storage == 2)
+    {
+        log_info(logger,
+            "Query %d: Página nueva %d en %s:%s, inicializando",
+            query->id_query, nro_pagina, ft->nombre_file, ft->tag);
+
+        memset(destino, '0', tam_pagina);
+    }
+    
 
     // 6) actualizar metadata de frame y de página
     tabla_frames[fidx].ocupado = true;
@@ -339,24 +368,47 @@ int seleccionar_victima_lru() {
 }
 
 int seleccionar_victima_clock_m() {
-    while (1) {
+    int vueltas = 0;
+
+
+    while (vueltas < 2) {
 
         t_frame* f = &tabla_frames[puntero_clock];
 
         if (f->ocupado) {
 
-            // Caso ideal (U=0, M=0)
-            if (!f->bit_uso && !f->bit_modificado)
-                return puntero_clock;
+            
+            if (vueltas == 0) {
+                if (!f->bit_uso && !f->bit_modificado)
+                    return puntero_clock;
+            }
 
-            // Si U=1 ⇒ lo bajo a 0 para la próxima vuelta
+            
+            else {
+                if (!f->bit_uso && f->bit_modificado)
+                    return puntero_clock;
+            }
+
+            
             if (f->bit_uso)
                 f->bit_uso = false;
         }
 
-        // Avanzo el puntero
+ 
         puntero_clock = (puntero_clock + 1) % cantidad_frames;
+
+ 
+        if (puntero_clock == 0)
+            vueltas++;
     }
+
+   
+    for (int i = 0; i < cantidad_frames; i++) {
+        if (tabla_frames[i].ocupado)
+            return i;
+    }
+
+    return -1; 
 }
 
 uint64_t get_timestamp_ms() {

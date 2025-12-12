@@ -126,10 +126,28 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         int escrito = 0;
 
-        for(int num_pag = pagina_inicial; num_pag <= pagina_final; num_pag++) {
+    for(int num_pag = pagina_inicial; num_pag <= pagina_final; num_pag++) 
+    {
 
         // 1) Garantiza que la página exista y esté cargada
         t_pagina* pag = obtener_o_crear_pagina_global(ft, num_pag,query,conexion_storage,archivo_a_escribir,tag_a_escribir);
+
+        if (pag == NULL)
+        {
+            
+                op_code cod_respuesta_storage = ERROR_EN_WRITE;
+                log_info(logger, "## Query <%d>: Desalojada por error en STORAGE", query->id_query);
+                t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_ERROR);
+                agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));
+                agregar_a_paquete(paquete_query_desalojada, &query->pc_query, sizeof(int));
+                agregar_a_paquete(paquete_query_desalojada, &cod_respuesta_storage, sizeof(op_code));
+                enviar_paquete(paquete_query_desalojada, conexion_master);
+                eliminar_paquete(paquete_query_desalojada);
+                finalizo = 1;
+                break;
+
+        }
+        
 
         int offset = (num_pag == pagina_inicial) ? offset_inicial : 0;
         int espacio_disp = tam_pagina - offset;
@@ -138,27 +156,37 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
                            ? (bytes_a_escribir - escrito)
                            : espacio_disp;
 
-        // 2) Dirección física real del frame donde escribir
+        // 2) Dirección física real del frame
         void* direccion_fisica = frame_address(pag->frame_asignado);
 
-        log_info(logger, "Query %d: Acción: ESCRIBIR - Dirección Física: %p - Valor: %s", query->id_query, direccion_fisica, valor_a_escribir);
-
         // 3) Escritura real en memoria interna
-        memcpy((char*)direccion_fisica + offset,
-        buffer + escrito,
-        escribir_ahora);
+        memcpy((char*)direccion_fisica + offset,buffer + escrito,escribir_ahora);
+
+        // --- NUEVO: completar con ceros si quedó espacio libre en esta página ---
+        int bytes_restantes_pagina = tam_pagina - (offset + escribir_ahora);
+
+        if (bytes_restantes_pagina > 0 && num_pag == pagina_final) 
+        {
+        // Solo completamos ceros en la última página escrita
+            //memset((char*)direccion_fisica + offset + escribir_ahora,0,bytes_restantes_pagina);
+        }
 
         // 4) Marcar página modificada (dirty)
         tabla_frames[pag->frame_asignado].bit_modificado = true;
         tabla_frames[pag->frame_asignado].bit_uso = true;
-        pag->bit_presencia = true; // está en memoria
+        pag->bit_presencia = true;
 
-        if(strcmp(algoritmo_reemplazo, "LRU") == 0) {
+        if(strcmp(algoritmo_reemplazo, "LRU") == 0) 
+        {
+
         tabla_frames[pag->frame_asignado].timestamp_lru = get_timestamp_ms();
+
         }
 
-    // 5) Avanzar el contador de bytes escritos
+        // 5) Avanzar el contador de bytes escritos
         escrito += escribir_ahora;
+
+
         }
 
         log_info(logger, "## Query %d: - Instrucción realizada: WRITE", query->id_query);
@@ -213,9 +241,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
             if (pag == NULL)
             {
-                pthread_cancel(hilo_desalojo);
-                pthread_join(hilo_desalojo, NULL);
-                op_code cod_respuesta_storage = LECTURA_POR_FUERA_FILE_TAG;
+                op_code cod_respuesta_storage = ERROR_EN_READ;
                 log_info(logger, "## Query <%d>: Desalojada por error en STORAGE", query->id_query);
                 t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_ERROR);
                 agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));
@@ -599,65 +625,61 @@ bool respuesta_storage(int conexion_storage, t_query *query){
     }
 }
 
-bool enviar_write_a_storage(char* file,char* tag,int nro_pagina,void* buffer,int tam_pagina,t_query* query,int conexion_storage){
+bool enviar_write_a_storage(char* file,char* tag,int nro_pagina,void* buffer,int tam_pagina,t_query* query,int conexion_storage) {
 
     t_paquete* paquete_con_write_a_enviar = crear_paquete(WRITE_FILE);
 
-    int len_file = string_length(file);
+    // --- FILE ---
+    int len_file = string_length(file) + 1;
+    agregar_a_paquete(paquete_con_write_a_enviar, &len_file, sizeof(int));
+    agregar_a_paquete(paquete_con_write_a_enviar, file, len_file);
 
-    //Agrego FILE a paquete
+    // --- TAG ---
+    int len_tag = string_length(tag) + 1;
+    agregar_a_paquete(paquete_con_write_a_enviar, &len_tag, sizeof(int));
+    agregar_a_paquete(paquete_con_write_a_enviar, tag, len_tag);
 
-    agregar_a_paquete(paquete_con_write_a_enviar,&len_file,sizeof(int));
+    // --- Número de página ---
+    agregar_a_paquete(paquete_con_write_a_enviar, &nro_pagina, sizeof(int));
 
-    agregar_a_paquete(paquete_con_write_a_enviar,file,len_file);
+    // --- CONTENIDO DEL BLOQUE ---
+    //
+    //  FIX IMPORTANTE:
+    //  El enunciado EXIGE que SIEMPRE se envíe un bloque COMPLETO (tam_pagina bytes)
+    //  aunque el valor escrito ocupe menos espacio.
+    //  Esto es lo que permite que Storage aplique correctamente su lógica de COW.
+    //
+    int len_contenido = tam_pagina;
+    agregar_a_paquete(paquete_con_write_a_enviar, &len_contenido, sizeof(int));
+    agregar_a_paquete(paquete_con_write_a_enviar, buffer, tam_pagina);
 
-    int len_tag = string_length(tag);
+    log_info(logger,"El contenido que se manda a STORAGE para escribir es %s:",(char*) buffer);
 
-    //Agrego TAG a paquete
+    log_info(logger, 
+        "[WORKER] WRITE → Enviando a STORAGE página %d de FILE:TAG %s:%s (tam=%d bytes)",
+        nro_pagina, file, tag, tam_pagina
+    );
 
-    agregar_a_paquete(paquete_con_write_a_enviar,&len_tag,sizeof(int));
+    // --- ID_QUERY ---
+    agregar_a_paquete(paquete_con_write_a_enviar, &query->id_query, sizeof(int));
 
-    agregar_a_paquete(paquete_con_write_a_enviar,tag,len_tag);
+    // Enviar
+    enviar_paquete(paquete_con_write_a_enviar, conexion_storage);
+    eliminar_paquete(paquete_con_write_a_enviar);
 
+    // Respuesta del Storage
+    if (respuesta_storage(conexion_storage, query)) {
+        log_info(logger,
+            "WRITE OK → Storage confirmó escritura de la página %d (%s:%s)",
+            nro_pagina, file, tag
+        );
+        return true;
+    }
 
-    //Agrego numero de pagina a paquete
-
-    agregar_a_paquete(paquete_con_write_a_enviar,&nro_pagina,sizeof(int));
-
-    //Agrego contenido a paquete 
-
-    char* contenido = (char*) buffer;
-
-    log_info(logger,"El contenido a escribir en STORAGE es: %s ",contenido);
-
-    int len_contenido = string_length(contenido);
-
-    agregar_a_paquete(paquete_con_write_a_enviar,&len_contenido,sizeof(int));
-
-    agregar_a_paquete(paquete_con_write_a_enviar,contenido,len_contenido);
-
-    //Agrego id_query a paquete 
-
-    agregar_a_paquete(paquete_con_write_a_enviar,&query->id_query,sizeof(int));
-
-    enviar_paquete(paquete_con_write_a_enviar,conexion_storage);
-
-
-    if(respuesta_storage(conexion_storage, query) == 1){
-            log_info(logger,"Se realizo el WRITE en STORAGE y se actualizo la pagina %d en el FILE:TAG - %s:%s",nro_pagina,file,tag);
-            return true;
-        }
-
-    else{
-
-        return false;
-
-        }
-
-
+    return false;
 }
 
-bool enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_query* query,int conexion_storage,int tamanio_pagina){
+int enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_query* query,int conexion_storage,int tamanio_pagina){
 
     t_paquete* paquete_con_read_a_enviar = crear_paquete(READ_FILE);
 
@@ -692,41 +714,67 @@ bool enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_q
 
     op_code codigo_a_recibir_desde_storage = recibir_codigo_operacion(conexion_storage);
 
-    if(codigo_a_recibir_desde_storage == READ_COMPLETADO){
+    if(codigo_a_recibir_desde_storage == READ_COMPLETADO_BLOQUE_ESCRITO)
+    {
 
         bool respuesta_storage = recibir_contenido_pagina_desde_storage(&destino,conexion_storage,tamanio_pagina,nro_pagina);
 
         if (respuesta_storage == false)
         {
-            return false;
+            return 0;
         }
         
         else {
 
-         return true;
+         return 1;
 
         }
 
     }
 
-    else{
+    if (codigo_a_recibir_desde_storage == READ_COMPLETADO_BLOQUE_NO_ESCRITO)
+    {
 
+        bool respuesta_storage = recibir_contenido_pagina_desde_storage(&destino,conexion_storage,tamanio_pagina,nro_pagina);
 
-        return false;
+        if (respuesta_storage == false)
+        {
+            return 0;
+        }
+        
+        else {
+
+         return 2;
+
+        }
 
     }
 
+    else
+    {
+        return 0;
+
+
+    }
+    
+    
+    
+        
+    
+
 }
 
-bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storage,int tamanio_pagina,int numero_pagina){
-
+bool recibir_contenido_pagina_desde_storage(void** contenido, int conexion_storage, int tamanio_pagina, int numero_pagina)
+{
     t_paquete* paquete = malloc(sizeof(t_paquete));
     
     if (!paquete) {
         log_error(logger, "Fallo al reservar memoria para paquete.");
         return false;
     }
-    paquete->codigo_operacion = READ_COMPLETADO;
+
+    
+    // paquete->codigo_operacion = READ_COMPLETADO;
 
     paquete->buffer = malloc(sizeof(t_buffer));
     if (!paquete->buffer) {
@@ -738,6 +786,7 @@ bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storag
     size_t size_tmp = 0;
     int size_recv = recv(conexion_storage, &size_tmp, sizeof(size_t), MSG_WAITALL);
     paquete->buffer->size = size_tmp;
+
     if (size_recv <= 0) {
         log_error(logger, "[WORKER] Error al recibir tamaño del buffer");
         free(paquete->buffer);
@@ -757,35 +806,37 @@ bool recibir_contenido_pagina_desde_storage(void** contenido,int conexion_storag
 
     int bytes_stream = recv(conexion_storage, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
     if (bytes_stream <= 0) {
-        log_error(logger, "[WORKER] Falló al recibir stream de la query. Bytes: %d | errno: %s", bytes_stream, strerror(errno));
+        log_error(logger, "[WORKER] Falló al recibir stream desde STORAGE. Bytes: %d | errno: %s",
+                 bytes_stream, strerror(errno));
         free(paquete->buffer->stream);
         free(paquete->buffer);
         free(paquete);
         return false;
     }
 
-    if (bytes_stream != tamanio_pagina)
-    {
-        log_warning(logger, "[WORKER] Storage devolvió %d bytes, se esperaban %d", bytes_stream, tam_pagina);
+    if (bytes_stream != tamanio_pagina) {
+        log_warning(logger, "[WORKER] Storage devolvió %d bytes, se esperaban %d",
+                    bytes_stream, tamanio_pagina);
+        free(paquete->buffer->stream);
+        free(paquete->buffer);
+        free(paquete);
         return false;
     }
 
-    if (bytes_stream == tamanio_pagina)
-    {
-        log_info(logger,"[WORKER] Página %d leída de Storage: %d bytes recibidos",
-             numero_pagina,bytes_stream);
+    // *** FIX IMPORTANTE ***
+    // Copiamos exactamente lo que Storage mandó → puede incluir '0', letras o cualquier byte
+    memcpy(*contenido, paquete->buffer->stream, tamanio_pagina);
 
-             return true;
-    }
+    log_info(logger,
+        "[WORKER] Página %d leída correctamente (%d bytes). Guardada en memoria interna.",
+        numero_pagina, bytes_stream);
 
-    else {
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
 
-        return false;
-
-    
-    }
-
- }
+    return true;
+}
     
     /*
 
@@ -848,7 +899,16 @@ void realizar_flush(t_query *query, char* nombre_file,char* nombre_tag){
         agregar_a_paquete(paquete, &tam_pagina, sizeof(int));
 
         // Contenido del bloque lógico completo
+
+        
+
+
+
         agregar_a_paquete(paquete, direccion_fisica, tam_pagina);
+
+        
+
+        log_info(logger,"Se envia a escribir a STORAGE el valor %s",(char*) direccion_fisica);
 
         agregar_a_paquete(paquete,&query->id_query,sizeof(int));
 
@@ -864,6 +924,6 @@ void realizar_flush(t_query *query, char* nombre_file,char* nombre_tag){
          // 6) Una vez persistida, marco la página como no modificada
         frame->bit_modificado = false;
     }
-    log_info(logger, "Se realizó una actualización de la memoria interna al Storage");
+    // log_info(logger, "Se realizó una actualización de la memoria interna al Storage");
 
 }
