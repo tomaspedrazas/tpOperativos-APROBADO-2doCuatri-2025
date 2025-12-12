@@ -26,10 +26,13 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    log_info(logger,"Se obtiene desde el archivo config el valor del PUERTO_ESCUCHA %s, el valor del ALGORITMO_PLANIFICACION: %s y el TIEMPO_AGING %s", puerto_escucha,algoritmo_planificacion,tiempo_aging);
+    log_trace(logger,"Se obtiene desde el archivo config el valor del PUERTO_ESCUCHA %s, el valor del ALGORITMO_PLANIFICACION: %s y el TIEMPO_AGING %s", puerto_escucha,algoritmo_planificacion,tiempo_aging);
 
 
     puerto_escucha_num = atoi(puerto_escucha);
+
+    // IMPORTANTE: Inicializar semáforos ANTES de crear hilos que los usan
+    inicializar_semaforos_y_estructuras();
 
     iniciar_planificador();
 

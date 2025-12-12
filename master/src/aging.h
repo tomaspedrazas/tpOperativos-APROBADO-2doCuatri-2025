@@ -2,6 +2,7 @@
 #define AGING_H
 
 #include <utils_master.h>
+#include <planificador.h>
 
 extern char* tiempo_aging;
 extern cola_queries_t cola_queries;

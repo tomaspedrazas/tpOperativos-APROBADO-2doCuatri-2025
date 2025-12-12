@@ -290,6 +290,11 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         log_info(logger, "Query %d: Acción: LEER - Dirección Física: %p - Valor: %s", query->id_query, direccion_fisica_inicial, buffer);
         
         log_info(logger, "## Query %d: - Instrucción realizada: READ", query->id_query);
+
+        log_trace(logger, "Reenviando lectura a Master: bytes_a_leer=%d, buffer='%s'", bytes_a_leer, buffer);
+
+        enviar_resultado_read_a_master(query, buffer, bytes_a_leer, parametro1);
+
         query->pc_query += 1;
 
         free(buffer);
@@ -463,6 +468,8 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         break;
     }
     case END:{
+        pthread_cancel(hilo_desalojo);
+        pthread_join(hilo_desalojo, NULL);
         t_paquete* paquete_end = crear_paquete(FINALIZACION_QUERY_OK);
         agregar_a_paquete(paquete_end, &query->id_query, sizeof(int));
         agregar_a_paquete(paquete_end, &query->pc_query, sizeof(int));
@@ -604,6 +611,8 @@ bool respuesta_storage(int conexion_storage, t_query *query){
     if(cod_respuesta_storage == OK_OPERACION){
         return true;
     }else{
+        pthread_cancel(hilo_desalojo);
+        pthread_join(hilo_desalojo, NULL);
         log_info(logger, "## Query <%d>: Desalojada por error en STORAGE", query->id_query);
         t_paquete* paquete_query_desalojada = crear_paquete(FINALIZACION_QUERY_ERROR);
         agregar_a_paquete(paquete_query_desalojada, &query->id_query, sizeof(int));

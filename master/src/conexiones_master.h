@@ -3,6 +3,7 @@
 
 #include <utils_master.h>
 
+void inicializar_semaforos_y_estructuras();
 void conexiones_master();
 void *aceptar_conexiones_master(void *arg);
 int recv_safe(int socket, void* buffer, size_t size);

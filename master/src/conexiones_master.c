@@ -3,7 +3,7 @@
 
 #define MAX_WORKERS 10
 
-void conexiones_master()
+void inicializar_semaforos_y_estructuras()
 {
     // Inicializar el semáforo de queries pendientes (comienza en 0 - bloqueado)
     sem_init(&semaforo_queries, 0, 0);
@@ -14,6 +14,11 @@ void conexiones_master()
     workers_desocupados.workers_desocupados = malloc(sizeof(worker*) * MAX_WORKERS);
     workers_desocupados.count = 0;
 
+    log_trace(logger, "Semáforos y estructuras inicializadas");
+}
+
+void conexiones_master()
+{
     servidor_master = iniciar_servidor(puerto_escucha);
 
     pthread_t hilo_master;
@@ -37,7 +42,7 @@ void *aceptar_conexiones_master(void *arg)
         {
         // En caso que se conecte un query control
         case QUERY_CONTROL_HANDSHAKE:
-            log_info(logger, "Se conectó el Query Control");
+            log_trace(logger, "Se conectó el Query Control");
 
             // Leer el resto del paquete para evitar desfasaje
             recibir_paquete_vacio(socket_cliente);
@@ -49,7 +54,7 @@ void *aceptar_conexiones_master(void *arg)
 
         // En caso que se conecte un worker
         case WORKER_MASTER_HANDSHAKE:
-            log_info(logger, "Se conectó un Worker");
+            log_trace(logger, "Se conectó un Worker");
 
             // Leer el resto del paquete para evitar desfasaje
             recibir_paquete_vacio(socket_cliente);
@@ -81,9 +86,11 @@ int recv_safe(int socket, void* buffer, size_t size) {
 
 op_code recibir_codigo_operacion_query_control_a_master(int socket) {
     op_code cod_op;
-    int bytes = recv_safe(socket, &cod_op, sizeof(op_code));
+    int bytes = recv(socket, &cod_op, sizeof(op_code), MSG_WAITALL);
 
     if (bytes <= 0) {
+        // Desconexión esperada - no loguear como warning
+        log_trace(logger, "Query Control desconectado o sin datos (socket %d)", socket);
         query_control_desconectado(socket);
         return -1;
     }
@@ -97,6 +104,7 @@ op_code recibir_codigo_operacion_worker_a_master(int socket)
     int bytes = recv_safe(socket, &cod_op, sizeof(op_code));
 
     if (bytes <= 0) {
+        log_trace(logger, "Detectada desconexión del worker (socket %d)", socket);
         worker_desconectado(socket);
         return -1;
     }
@@ -157,7 +165,7 @@ Worker se finalizará con error y se notificará al Query Control correspondient
     // Cerrar el socket del worker
     close(socket_cliente);
 
-    log_info(logger, "El Worker %d se ha desconectado", identificador);
+    log_trace(logger, "El Worker %d se ha desconectado", identificador);
 }
 
 void remover_worker_desocupado_por_id(int identificador) {
@@ -193,7 +201,7 @@ En caso de que la Query se encuentre en EXEC, previamente se deberá notificar a
 ejecutando que debe desalojar dicha Query.
 */
 void query_control_desconectado(int socket_cliente) {
-    log_info(logger, "Query Control desconectado (socket %d)", socket_cliente);
+    log_trace(logger, "Query Control desconectado (socket %d)", socket_cliente);
 
     // Buscar la query asociada a este socket de control
     pthread_mutex_lock(&cola_queries.mutex);
@@ -215,7 +223,7 @@ void query_control_desconectado(int socket_cliente) {
     if (query_a_cancelar != NULL) {
         // La query está en READY, pasarla a EXIT directamente
         if (query_a_cancelar->estado == READY) {
-            log_info(logger, "Query %d estaba en READY, se pasa a EXIT por desconexión del Query Control",
+            log_trace(logger, "Query %d estaba en READY, se pasa a EXIT por desconexión del Query Control",
                      query_a_cancelar->id_query);
             actualizar_estado_query(query_a_cancelar->id_query, EXIT);
 
@@ -252,7 +260,7 @@ void query_control_desconectado(int socket_cliente) {
 
     // Si la query está en EXEC, desalojar
     if (worker_index != -1 && query_en_ejecucion != NULL) {
-        log_info(logger, "Query %d estaba en EXEC en Worker %d, se solicita desalojo por desconexión del Query Control",
+        log_trace(logger, "Query %d estaba en EXEC en Worker %d, se solicita desalojo por desconexión del Query Control",
                  query_en_ejecucion->id_query, array_workers[worker_index].identificador);
 
         // Enviar mensaje de desalojo al worker
@@ -260,7 +268,7 @@ void query_control_desconectado(int socket_cliente) {
         enviar_paquete(paquete_desalojo, array_workers[worker_index].socket);
         eliminar_paquete(paquete_desalojo);
 
-        log_info(logger, "Señal de desalojo enviada al Worker %d", array_workers[worker_index].identificador);
+        log_trace(logger, "Señal de desalojo enviada al Worker %d", array_workers[worker_index].identificador);
 
         // Recibir PC del worker
         op_code cod_op = recibir_codigo_operacion(array_workers[worker_index].socket);

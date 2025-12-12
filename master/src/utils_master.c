@@ -37,7 +37,7 @@ void* manejar_query_control(void *arg)
         switch (codigo_operacion)
         {
         case ENVIAR_PATH_QUERY_MASTER:
-            log_info(logger, "Query control está enviando el path de un query");
+            log_trace(logger, "Query control está enviando el path de un query");
             t_query *query;
             query = recibir_query_del_control(socket_cliente);
 
@@ -47,16 +47,16 @@ void* manejar_query_control(void *arg)
                 return NULL;
             }
 
-            log_info(logger, "El ID de la query es: %d", query->id_query);
-            log_info(logger, "El PC de la query: %d", query->pc_query);
-            log_info(logger, "La longitud del path: %d", query->longitud_path);
-            log_info(logger, "El path: %s", query->path_query);
+            log_trace(logger, "El ID de la query es: %d", query->id_query);
+            log_trace(logger, "El PC de la query: %d", query->pc_query);
+            log_trace(logger, "La longitud del path: %d", query->longitud_path);
+            log_trace(logger, "El path: %s", query->path_query);
 
             // LOG OBLIGATORIO MASTER 1
-            log_info(logger, "## Se conecta un Query Control para ejecutar la Query %s con prioridad %d - Id asignado: %d. Nivel multiprocesamiento %d”",
-                     query->path_query, query->pc_query, query->id_query, cantidad_workers);
+            log_info(logger, "## Se conecta un Query Control para ejecutar la Query %s con prioridad %d - Id asignado: %d. Nivel multiprocesamiento %d",
+                     query->path_query, query->prioridad, query->id_query, cantidad_workers);
 
-            agregar_query_a_cola(query);
+            agregar_query_a_cola(query, true);
             break;
 
         default:
@@ -115,7 +115,7 @@ int recibir_identificador(int socket_cliente)
 
     // Recibir el identificador
     recv(socket_cliente, &identificador, sizeof(uint32_t), MSG_WAITALL);
-    log_info(logger, "Se recibió el identificador %d del Worker", identificador);
+    log_trace(logger, "Se recibió el identificador %d del Worker", identificador);
     return identificador;
 }
 
@@ -162,16 +162,15 @@ t_query *recibir_query_del_control(int socket_cliente)
     memcpy(query_recibida->path_query, buffer + offset, tamanio_path);
     offset += tamanio_path;
 
-    log_info(logger, "Se recibió el path del query: %s", query_recibida->path_query);
+    log_trace(logger, "Se recibió el path del query: %s", query_recibida->path_query);
 
     // Deserializar la prioridad
     uint32_t prioridad;
     memcpy(&prioridad, buffer + offset, sizeof(uint32_t));
-    log_info(logger, "Se recibió la prioridad del query: %d", prioridad);
+    log_trace(logger, "Se recibió la prioridad del query: %d", prioridad);
 
     free(buffer);
 
-    //TODO
     query_recibida->id_query = contador_querys + 1;
     contador_querys++;
 
@@ -224,6 +223,11 @@ void enviar_paquete_query(int worker_index, t_query *query) {
     agregar_a_paquete(paquete, &tamanio_path, sizeof(int));
     agregar_a_paquete(paquete, query->path_query, tamanio_path);
 
+    log_trace(logger, "Enviando query %d con PC %d y path %s al Worker %d",
+              query->id_query, query->pc_query, query->path_query, array_workers[worker_index].identificador);
+    log_trace(logger, "[DEBUG MASTER] op_code: %d, buffer_size: %zu, id_query: %d, pc_query: %d, tamanio_path: %d",
+              paquete->codigo_operacion, paquete->buffer->size, query->id_query, query->pc_query, tamanio_path);
+
     enviar_paquete(paquete, array_workers[worker_index].socket);
     eliminar_paquete(paquete);
 }
@@ -237,6 +241,7 @@ void enviar_query_a_worker(int worker_index, t_query *query) {
     array_workers[worker_index].query_actual = query;
     pthread_mutex_unlock(&worker_mutex);
 
+    log_trace(logger, "Se está enviando la query %d al Worker %d", query->id_query, array_workers[worker_index].identificador);
     // Actualizar tracking de menor prioridad
     actualizar_menor_prioridad_en_ejecucion(query, worker_index);
 
@@ -244,11 +249,13 @@ void enviar_query_a_worker(int worker_index, t_query *query) {
     enviar_paquete_query(worker_index, query);
 
     // LOG OBLIGATORIO MASTER 5
-    log_info(logger, "## Se envía la query %d al Worker %d", query->id_query, array_workers[worker_index].identificador);
+    log_info(logger, "## Se envía la query %d al Worker %d", query->id_query, worker_index);
 }
 
-void agregar_query_a_cola(t_query *query) {
+void agregar_query_a_cola(t_query *query, bool post) {
+    //log_trace(logger, "Haciendo lock de cola_queries para agregar query %d", query->id_query);
     pthread_mutex_lock(&cola_queries.mutex);
+    //log_trace(logger, "Lock de cola_queries adquirido para agregar query %d", query->id_query);
     
     // Inicializar la cola si es necesario
     if (cola_queries.queries_pendientes == NULL) {
@@ -269,11 +276,14 @@ void agregar_query_a_cola(t_query *query) {
     cola_queries.count++;
     
     pthread_mutex_unlock(&cola_queries.mutex);
+    //log_trace(logger, "Lock de cola_queries liberado después de agregar query %d", query->id_query);
     
     // Señalizar que hay una nueva query disponible
-    sem_post(&semaforo_queries);
+    if (post) {
+        sem_post(&semaforo_queries);
+    }
     
-    log_info(logger, "Query %d agregada a la cola. Total en cola: %d", query->id_query, cola_queries.count);
+    log_trace(logger, "Query %d agregada a la cola. Total en cola: %d", query->id_query, cola_queries.count);
 }
 
 void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_index) {
@@ -283,7 +293,7 @@ void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_in
     if (menor_prioridad == -1 || query_nueva->prioridad > menor_prioridad) {
         menor_prioridad_en_ejecucion = query_nueva->prioridad;
         worker_con_menor_prioridad = worker_index;
-        log_info(logger, "Actualizada menor prioridad en ejecución a %d por query %d", query_nueva->prioridad, query_nueva->id_query);
+        log_trace(logger, "Actualizada menor prioridad en ejecución a %d por query %d", query_nueva->prioridad, query_nueva->id_query);
     }
 
     pthread_mutex_unlock(&exec_tracking_mutex);
@@ -293,10 +303,25 @@ void actualizar_menor_prioridad_en_ejecucion(t_query* query_nueva, int worker_in
 void liberar_worker(int worker_index){
     // Proteger modificación del worker
     pthread_mutex_lock(&worker_mutex);
+    t_query* query_a_liberar = array_workers[worker_index].query_actual;
     array_workers[worker_index].ocupado = false;
     array_workers[worker_index].query_actual = NULL;
     pthread_mutex_unlock(&worker_mutex);
-    
+
+    log_trace(logger, "Liberando query %d de la memoria. Worker %d (index %d) liberado.", 
+              query_a_liberar != NULL ? query_a_liberar->id_query : -1, 
+              array_workers[worker_index].identificador, worker_index);
+
+    // Liberar la memoria de la query
+    if (query_a_liberar != NULL) {
+        if (query_a_liberar->path_query != NULL) {
+            free(query_a_liberar->path_query);
+        }
+        free(query_a_liberar);
+        log_trace(logger, "Query liberada de la memoria, nuevos valores: query_id=%d, prioridad=%d", 
+                  query_a_liberar->id_query, query_a_liberar->prioridad);
+    }
+
     // Actualizar métricas para algoritmo de prioridades
     pthread_mutex_lock(&exec_tracking_mutex);
     if (worker_con_menor_prioridad == worker_index) {
@@ -305,7 +330,7 @@ void liberar_worker(int worker_index){
     } else {
         pthread_mutex_unlock(&exec_tracking_mutex);
     }
-    
+
     // Marcar como desocupado
     marcar_worker_como_desocupado(worker_index);
 }
@@ -344,11 +369,11 @@ void buscar_query_menor_prioridad(){
     pthread_mutex_unlock(&worker_mutex);
     
     if (menor_prioridad_en_ejecucion != -1) {
-        log_info(logger, "Nueva menor prioridad en ejecución: %d (worker %d)", 
+        log_trace(logger, "Nueva menor prioridad en ejecución: %d (worker %d)", 
                  menor_prioridad_en_ejecucion, 
                  array_workers[worker_con_menor_prioridad].identificador);
     } else {
-        log_info(logger, "No hay queries en ejecución");
+        log_trace(logger, "No hay queries en ejecución");
     }
 }
 
@@ -406,20 +431,25 @@ void actualizar_estado_query(int id_query, estado_query nuevo_estado) {
 // Helper
 worker_info_t obtener_info_worker(int socket_cliente) {
     worker_info_t info = {-1, -1, -1};
-    
-    pthread_mutex_lock(&worker_mutex);
-    
+
     int worker_index = buscar_worker_por_socket(socket_cliente);
     if (worker_index == -1) {
         log_error(logger, "No se encontró el worker para el socket %d", socket_cliente);
-        pthread_mutex_unlock(&worker_mutex);
         return info;
     }
-    
-    info.worker_index = worker_index;
-    info.socket_control = array_workers[worker_index].query_actual->socket_control;
-    info.query_id = array_workers[worker_index].query_actual->id_query;
-    
+
+    pthread_mutex_lock(&worker_mutex);
+
+    // Verificar que query_actual no sea NULL antes de acceder a sus campos
+    if (array_workers[worker_index].query_actual != NULL) {
+        info.worker_index = worker_index;
+        info.socket_control = array_workers[worker_index].query_actual->socket_control;
+        info.query_id = array_workers[worker_index].query_actual->id_query;
+    } else {
+        log_trace(logger, "El worker %d no tiene query_actual asignada", worker_index);
+        info.worker_index = worker_index;
+    }
+
     pthread_mutex_unlock(&worker_mutex);
     return info;
 }

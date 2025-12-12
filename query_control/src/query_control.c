@@ -50,7 +50,7 @@ int main(int argc, char *argv[])
     return EXIT_FAILURE;
   }
 
-  log_info(logger, "Se obtiene desde el archivo config el valor de la IP_MASTER: %s y el valor del PUERTO_MASTER: %s", ip_master, puerto_master);
+  log_trace(logger, "Se obtiene desde el archivo config el valor de la IP_MASTER: %s y el valor del PUERTO_MASTER: %s", ip_master, puerto_master);
 
   conexiones_query_control();
 
@@ -75,15 +75,31 @@ void conexiones_query_control()
   socket_master = conectar_a_servidor(ip_master, puerto_master, "Query control conectando a Master");
   enviar_ok(QUERY_CONTROL_HANDSHAKE, socket_master);
 
+  // LOG OBLIGATORIO QUERY CONTROL 1
   log_info(logger, "## Conexión al Master exitosa. IP: %s, Puerto: %s", ip_master, puerto_master);
 
   enviar_query_a_master(archivo_query, prioridad, socket_master);
 
   while (1)
   {
+    op_code codigo = recibir_codigo_operacion(socket_master);
+    switch(codigo)
+    {
+      case FINALIZACION_QUERY_OK:
+        log_info(logger, "## Query Finalizada - OK");
+        return;
+      case FINALIZACION_QUERY_ERROR:
+        log_info(logger, "## Query Finalizada - ERROR");
+        return;
 
-    //TODO Desarollar luego para que no muera el Query_Control
-    usleep(1000);
+      default:
+        log_warning(logger, "Código de operación desconocido recibido del Master: %d", codigo);
+        break;
+      case  READ_COMPLETADO:
+        recibir_read_data_de_master(socket_master);
+        break;
+    }
+    
   }
 }
 
@@ -93,9 +109,99 @@ void enviar_query_a_master(char *path, uint32_t prioridad, int socket)
   size_t tamanio_path = strlen(path) + 1; // +1 para el caracter nulo
   agregar_a_paquete(paquete, path, tamanio_path);
   agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
-  //TODO, faltaria mandar tmb la prioridad de la query
   enviar_paquete(paquete, socket);
+  
+  // LOG OBLIGATORIO QUERY CONTROL 2
+  log_info(logger, "## Solicitud de ejecución de Query: %s, prioridad: %d", path, prioridad);
+  
   eliminar_paquete(paquete);
 
-  log_info(logger, "Se envió el path %s del query al Master", path);
+  log_trace(logger, "Se envió el path %s del query al Master", path);
+}
+
+void recibir_read_data_de_master(int socket){
+  
+    char** cadena;
+    char** file_tag;
+    recibir_read_data(socket, &cadena, &file_tag);
+
+    if(cadena == NULL){
+        log_error(logger, "Error al recibir los datos de lectura del Master");
+        return;
+    }
+
+    log_info(logger, "## Lectura realizada: Archivo %s, Contenido: %s", *file_tag, *cadena);
+
+    free(*cadena);
+    free(cadena);
+    free(*file_tag);
+    free(file_tag);
+}
+
+void recibir_read_data(int socket_cliente, char ***_cadena, char ***_file_tag) {
+    int tamanio_cadena;
+
+    size_t buffer_size;
+    recv(socket_cliente, &buffer_size, sizeof(size_t), MSG_WAITALL);
+
+    void* buffer = malloc(buffer_size);
+    if (buffer == NULL) {
+        log_error(logger, "Error al asignar memoria para el buffer");
+        return;
+    }
+
+    recv(socket_cliente, buffer, buffer_size, MSG_WAITALL);
+
+    size_t offset = 0;
+    memcpy(&tamanio_cadena, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    char** cadena = malloc(sizeof(char*));
+    if (cadena == NULL) {
+        log_error(logger, "Error al asignar memoria para cadena");
+        free(buffer);
+        return;
+    }
+
+    *cadena = malloc(tamanio_cadena + 1);
+    if (*cadena == NULL) {
+        log_error(logger, "Error al asignar memoria para la cadena");
+        free(buffer);
+        free(cadena);
+        return;
+    }
+
+    memcpy(*cadena, buffer + offset, tamanio_cadena);
+    (*cadena)[tamanio_cadena] = '\0';
+    offset += tamanio_cadena;
+
+    int tamanio_file_tag;
+
+    memcpy(&tamanio_file_tag, buffer + offset, sizeof(int));
+    offset += sizeof(int);
+
+    char** file_tag = malloc(sizeof(char*));
+    if (file_tag == NULL) {
+        log_error(logger, "Error al asignar memoria para file:tag");
+        free(buffer);
+        return;
+    }
+
+    *file_tag = malloc(tamanio_file_tag + 1);
+    if (*file_tag == NULL) {
+        log_error(logger, "Error al asignar memoria para la cadena");
+        free(buffer);
+        free(file_tag);
+        return;
+    }
+
+    memcpy(*file_tag, buffer + offset, tamanio_file_tag);
+    (*file_tag)[tamanio_file_tag] = '\0';
+    offset += tamanio_file_tag;
+
+    log_trace(logger, "Query Control recibió: tamanio=%d, contenido='%s'", tamanio_cadena, *cadena);
+
+    free(buffer);
+    *_cadena = cadena;
+    *_file_tag = file_tag;   
 }

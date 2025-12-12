@@ -27,6 +27,7 @@ typedef struct
     int pc;
     int identificador;
     t_query* query_actual;
+    t_query* query_siendo_desalojada;  // Temporal para proceso de desalojo
 } worker;
 
 typedef struct {
@@ -73,7 +74,7 @@ t_query* recibir_query_del_control(int socket_cliente);
 void enviar_query_a_worker(int worker_index, t_query* query);
 void enviar_paquete_query(int worker_index, t_query *query);
 int encontrar_worker_disponible();
-void agregar_query_a_cola(t_query *query);
+void agregar_query_a_cola(t_query *query, bool post);
 void recibir_reenviar_mensajes(int socket_worker);
 void liberar_worker(int worker_index);
 void marcar_worker_como_desocupado(int worker_index);

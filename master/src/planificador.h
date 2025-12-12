@@ -26,9 +26,11 @@ void iniciar_planificador();
 void* planificador(void* arg);
 void* fifo();
 void* prioridades();
-t_query* obtener_query_mayor_prioridad();
+t_query* obtener_query_pendiente_mayor_prioridad();
 void remover_query_de_cola(t_query *query);
 void desalojar_worker(int worker_idx, t_query *nueva_query);
 bool hay_worker_disponible();
+bool evaluar_y_desalojar_si_corresponde(t_query *nueva_query);
+bool evaluar_y_desalojar_si_corresponde_global();
 
 #endif
