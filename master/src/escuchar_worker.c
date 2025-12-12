@@ -65,7 +65,9 @@ void *manejar_worker(void *arg)
                 break;
             }
 
-            case READ_COMPLETADO: {
+            case READ_COMPLETADO:
+            case READ_COMPLETADO_BLOQUE_NO_ESCRITO:
+            case READ_COMPLETADO_BLOQUE_ESCRITO: {
                 char** cadena;
                 char** file_tag;
                 recibir_read_data(socket_cliente, &cadena, &file_tag);
@@ -159,7 +161,7 @@ void *manejar_worker(void *arg)
             }
 
             default:
-                log_error(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] Código de operación desconocido del worker: %d", cod_op);
+                log_error(logger, "[MASTER][MANEJAR_WORKER] Código de operación desconocido del worker: %d", cod_op);
                 break;
         }
 

@@ -45,7 +45,7 @@ extern t_list* tabla_file_tags_global;
 extern bool finalizo;
 extern bool desalojar;
 extern int puntero_clock;
-extern pthread_t hilo_desalojo;
+//extern pthread_t hilo_desalojo;
 
 void* conectar_master();
 void* conectar_storage();
@@ -58,5 +58,6 @@ char *recibir_path_query_de_master(int conexion_master);
 t_query *recibir_query_de_master(int conexion_master);
 t_query* deserializar_query(t_buffer* buffer);
 void gestionar_query(t_query* query,t_gestion_query* files_query);
+void enviar_resultado_read_a_master(t_query* query, void* buffer, int bytes_a_leer, char* parametro1);
 
 #endif

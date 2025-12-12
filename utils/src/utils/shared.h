@@ -58,7 +58,8 @@ typedef enum {
     LECTURA_POR_FUERA_FILE_TAG = 32, //Se quiere leer un bloque logico que no existe en el FILE:TAG
     READ_COMPLETADO_BLOQUE_NO_ESCRITO = 33,
     ERROR_EN_WRITE = 34,
-    ERROR_EN_READ = 35
+    ERROR_EN_READ = 35,
+    READ_COMPLETADO = 36 // Exclusivamente para enviar de master a query control
 }op_code;
 
 typedef enum{

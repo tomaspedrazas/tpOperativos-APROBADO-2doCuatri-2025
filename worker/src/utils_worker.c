@@ -30,7 +30,7 @@ int puntero_clock = 0;
 
 bool finalizo;//para ver si una query tuvo error o finalizo
 bool desalojar;//para ver si llego un desalojo
-pthread_t hilo_desalojo;
+//pthread_t hilo_desalojo;
 
 void *conectar_master()
 {
@@ -370,4 +370,18 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
     // liberar el buffer que getline reservó
     free(linea);
     linea = NULL;
+}
+
+void enviar_resultado_read_a_master(t_query* query, void* buffer, int bytes_a_leer, char* parametro1){
+    t_paquete* paquete = crear_paquete(READ_COMPLETADO);
+
+    agregar_a_paquete(paquete, &query->id_query, sizeof(int));
+    agregar_a_paquete(paquete, &bytes_a_leer, sizeof(int));
+    agregar_a_paquete(paquete, buffer, bytes_a_leer);
+    int len_parametro1 = string_length(parametro1);
+    agregar_a_paquete(paquete, &len_parametro1, sizeof(int));
+    agregar_a_paquete(paquete, parametro1, len_parametro1);
+
+    enviar_paquete(paquete, conexion_master);
+    eliminar_paquete(paquete);
 }

@@ -16,9 +16,19 @@ int read_bloque_logico_archivo(char* nombre_file_a_leer,char* nombre_tag_a_leer,
     string_append(&ruta_metadata_tag_a_leer,"/");
     string_append(&ruta_metadata_tag_a_leer,"metadata.config");
 
-
-
     t_tag_metadata* metadata_tag_a_leer = leer_metadata_tag_v2(ruta_metadata_tag_a_leer);
+    
+    if(numero_bloque_logico >= string_array_size(metadata_tag_a_leer->bloques_fisicos_asociados))
+    {
+        log_error(logger,"Lectura fuera de tamanio de FILE:TAG");
+
+        free(ruta_file_a_leer);
+        free(ruta_tag_a_leer);
+        free(ruta_metadata_tag_a_leer);
+
+        return 5;
+
+    }
 
     int bloque_fisico_asociado_al_logico = atoi(metadata_tag_a_leer->bloques_fisicos_asociados[numero_bloque_logico]);
 
