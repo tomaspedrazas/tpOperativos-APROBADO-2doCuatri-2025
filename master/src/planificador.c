@@ -206,17 +206,16 @@ bool evaluar_y_desalojar_si_corresponde_global(){
     pthread_mutex_unlock(&worker_mutex);
 
     // Desalojar si hay una query READY con mayor prioridad que la de menor prioridad ejecutando
-    // IMPORTANTE: También verificar que no sea la misma query (evitar auto-desalojo)
     if (query_menor_prioridad_exec != NULL &&
         query_ready_mayor_prioridad->id_query != query_menor_prioridad_exec->id_query &&
         query_ready_mayor_prioridad->prioridad < query_menor_prioridad_exec->prioridad){
 
-        // Guardar info antes de desalojar (para log correcto)
+        // Guardar info antes de desalojar (para log obligatorio)
         int query_desalojada_id = query_menor_prioridad_exec->id_query;
         int query_desalojada_prioridad = query_menor_prioridad_exec->prioridad;
         int worker_idx = worker_con_menor_prioridad;
 
-        // IMPORTANTE: Remover la query de la cola ANTES de enviarla al worker
+        // Remover la query de la cola antes de enviarla al worker
         log_trace(logger, "Removiendo query %d de la cola de queries pendientes para desalojar worker %d",
                   query_ready_mayor_prioridad->id_query, worker_con_menor_prioridad);
         pthread_mutex_lock(&cola_queries.mutex);
@@ -271,7 +270,7 @@ void desalojar_worker(int worker_idx, t_query *nueva_query){
 
     // Guardar queries en campos temporales
     array_workers[worker_idx].query_siendo_desalojada = query_desalojada;
-    array_workers[worker_idx].query_actual = nueva_query; // Ya actualizar para evitar race conditions
+    array_workers[worker_idx].query_actual = nueva_query; // Ya actualizar para evitar condición de carrera
     pthread_mutex_unlock(&worker_mutex);
 
     log_info(logger, "## Se desaloja la Query %d (con prioridad %d) del Worker %d",
