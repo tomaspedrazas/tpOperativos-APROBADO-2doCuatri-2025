@@ -30,7 +30,7 @@ int puntero_clock = 0;
 
 bool finalizo;//para ver si una query tuvo error o finalizo
 bool desalojar;//para ver si llego un desalojo
-//pthread_t hilo_desalojo;
+pthread_t hilo_desalojo;
 
 void *conectar_master()
 {
@@ -167,12 +167,12 @@ while (1)
             break;
         }
 
-        case DESALOJAR_QUERY:
+        /*case DESALOJAR_QUERY:
         {
             desalojar = true;
             log_warning(logger, "Master pidió desalojo");
             break;
-        }
+        }*/
 
         default:
             log_warning(logger, "Opcode inesperado recibido de Master: %d", codigo_operacion);
@@ -315,6 +315,8 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         perror("Error al abrir el archivo.");
         exit(EXIT_FAILURE);
     }
+
+    pthread_create(&hilo_desalojo, NULL, escuchar_desalojo, NULL);
   
     char *linea = NULL;
     size_t len = 0;
@@ -334,6 +336,8 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
 
         //verificacion de solicitud de desalojo
     if (desalojar){
+        pthread_cancel(hilo_desalojo);
+        pthread_join(hilo_desalojo, NULL);
         log_info(logger, "## Query <%d> desalojada por Master", query->id_query);
 
     // Obtener FILE:TAG de la instrucción actual
@@ -367,9 +371,29 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
 
     }
     
+    if (!finalizo){
+        pthread_cancel(hilo_desalojo);
+        pthread_join(hilo_desalojo, NULL);
+    }
+
     // liberar el buffer que getline reservó
     free(linea);
     linea = NULL;
+}
+
+void* escuchar_desalojo(){
+
+    while (!finalizo) {
+        op_code codigo = recibir_codigo_operacion(conexion_master);
+        if (codigo == DESALOJAR_QUERY) {
+            desalojar = true;
+            recibir_paquete_vacio(conexion_master);
+            break;
+        }else {
+            log_warning(logger, "Hilo escucha: Se recibio op_code inesperado o desconexion: %d", codigo);
+        }
+    }
+    return NULL;
 }
 
 void enviar_resultado_read_a_master(t_query* query, void* buffer, int bytes_a_leer, char* parametro1){
