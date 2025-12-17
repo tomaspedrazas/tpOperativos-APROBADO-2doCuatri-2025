@@ -163,6 +163,7 @@ while (1)
                 eliminar_paquete(paquete);
             }
 
+            free(query_recibida->path_query);
             free(query_recibida);
             break;
         }
@@ -261,6 +262,10 @@ t_query *recibir_query_de_master(int conexion_master){
     t_query* query;
     query = deserializar_query(paquete->buffer);
 
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
+    
     return query;   
 }
 /*  NOTAS ENVIO DE QUERY:
@@ -315,6 +320,7 @@ void gestionar_query(t_query *query,t_gestion_query* files_query){
         perror("Error al abrir el archivo.");
         exit(EXIT_FAILURE);
     }
+    free(path_archivo);
 
     pthread_create(&hilo_desalojo, NULL, escuchar_desalojo, NULL);
   

@@ -48,9 +48,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             query->pc_query += 1;
         }
 
-        //free(archivo_a_crear);
-        //free(tag);
-        //free(parametro);
+        free(parametro);
 
         break;
     }
@@ -95,6 +93,8 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             log_info(logger, "## Query %d: - Instrucción realizada: TRUNCATE", query->id_query);
             query->pc_query += 1;
         }
+
+        free(parametro);
 
     break;
     }
@@ -193,11 +193,10 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
 
         query->pc_query += 1;
 
-        //free(parametro1);
-        //free(archivo_a_escribir);
-        //free(tag_a_escribir);
-        //free(direccion_base);
-        //free(valor_a_escribir);
+        free(parametro1);
+        free(direccion_base);
+        free(valor_a_escribir);
+        free(buffer);
 
         break;
     }
@@ -208,7 +207,6 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         char** file_tag = string_split(parametro1,":");
 
         char *tag_a_escribir = string_array_pop(file_tag);
-
 
         char *archivo_a_escribir = string_array_pop(file_tag);
 
@@ -314,7 +312,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         free(buffer);
         free(parametro1);
         free(direccion_base);
-        //free(cantidad);
+        free(cantidad);
         free(tag_a_escribir);
         free(archivo_a_escribir);
         string_array_destroy(file_tag);
@@ -369,6 +367,9 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             query->pc_query += 1;
         }
 
+        free(parametro1);
+        free(parametro2);
+
         break;
     }
     case COMMIT:{
@@ -405,6 +406,7 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             query->pc_query += 1;
         }
 
+        free(parametro);
 
         break;
     }
@@ -429,7 +431,8 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
         
         string_array_destroy(file_tag);
         free(parametro1);
-
+        free(nombre_tag);
+        free(nombre_file);
 
         break;
     }
@@ -466,6 +469,8 @@ void procesar_instruccion(t_query *query, char *linea,t_gestion_query* files_que
             log_info(logger, "## Query %d: - Instrucción realizada: DELETE", query->id_query);
             query->pc_query += 1;
         }
+
+        free(parametro);
 
         break;
     }
@@ -712,6 +717,7 @@ int enviar_read_a_storage(char* file,char* tag,int nro_pagina,void* destino,t_qu
     agregar_a_paquete(paquete_con_read_a_enviar,&query->id_query,sizeof(int));
 
     enviar_paquete(paquete_con_read_a_enviar,conexion_storage);
+    eliminar_paquete(paquete_con_read_a_enviar);
 
     //Recibir datos desde STORAGE 
 
