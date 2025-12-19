@@ -369,46 +369,65 @@ int seleccionar_victima_lru() {
 
 int seleccionar_victima_clock_m() {
     int vueltas = 0;
-
-
-    while (vueltas < 2) {
-
+    int recorridos = 0; // Contador de frames revisados
+    
+    while (vueltas < 4) {
         t_frame* f = &tabla_frames[puntero_clock];
-
+        
         if (f->ocupado) {
-
-            
+            // Vuelta 0: Buscar U=0, M=0
             if (vueltas == 0) {
-                if (!f->bit_uso && !f->bit_modificado)
-                    return puntero_clock;
+                if (!f->bit_uso && !f->bit_modificado) {
+                    int victima = puntero_clock;
+                    puntero_clock = (puntero_clock + 1) % cantidad_frames;
+                    return victima;
+                }
             }
-
-            
-            else {
-                if (!f->bit_uso && f->bit_modificado)
-                    return puntero_clock;
+            // Vuelta 1: Buscar U=0, M=1 y limpiar U
+            else if (vueltas == 1) {
+                if (!f->bit_uso && f->bit_modificado) {
+                    int victima = puntero_clock;
+                    puntero_clock = (puntero_clock + 1) % cantidad_frames;
+                    return victima;
+                }
+                // Limpiar bit de uso en esta vuelta
+                if (f->bit_uso) {
+                    f->bit_uso = false;
+                }
             }
-
-            
-            if (f->bit_uso)
-                f->bit_uso = false;
+            // Vuelta 2: Buscar U=0, M=0 (después de limpiar)
+            else if (vueltas == 2) {
+                if (!f->bit_uso && !f->bit_modificado) {
+                    int victima = puntero_clock;
+                    puntero_clock = (puntero_clock + 1) % cantidad_frames;
+                    return victima;
+                }
+            }
+            // Vuelta 3: Buscar U=0, M=1 (última opción)
+            else if (vueltas == 3) {
+                if (!f->bit_uso && f->bit_modificado) {
+                    int victima = puntero_clock;
+                    puntero_clock = (puntero_clock + 1) % cantidad_frames;
+                    return victima;
+                }
+            }
         }
-
- 
+        
         puntero_clock = (puntero_clock + 1) % cantidad_frames;
-
- 
-        if (puntero_clock == 0)
+        recorridos++;
+        
+        // Completamos una vuelta completa
+        if (recorridos >= cantidad_frames) {
             vueltas++;
+            recorridos = 0;
+        }
     }
-
-   
-    for (int i = 0; i < cantidad_frames; i++) {
-        if (tabla_frames[i].ocupado)
-            return i;
-    }
-
-    return -1; 
+    
+    // Si llegamos aquí, retornamos el frame actual como última opción
+    // Esto puede pasar si todos los frames tienen U=1, M=1 al inicio
+    int victima = puntero_clock;
+    puntero_clock = (puntero_clock + 1) % cantidad_frames;
+    return victima;
 }
 
 uint64_t get_timestamp_ms() {
