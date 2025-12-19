@@ -6,11 +6,20 @@ char* log_level;
 char* algoritmo_planificacion;
 char* tiempo_aging;
 int puerto_escucha_num;
+char* ruta_archivo_config_master;
 
 int main(int argc, char* argv[]) {
     saludar("master");
 
-    config = config_create("../src/master.config");
+    if (argc < 2) {
+        printf("Por favor ingrese 1 argumento.\n");
+        return 1;
+    }
+
+    ruta_archivo_config_master = malloc(strlen(argv[1]) + 1); // Asegurate que el tamaño sea suficiente
+    ruta_archivo_config_master = string_duplicate(argv[1]);
+
+    config = config_create(ruta_archivo_config_master);
 
     if(config == NULL){
         printf("Error con el config\n");
@@ -40,6 +49,8 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_aging, NULL, (void*) aging, NULL);
     
     conexiones_master();
+
+    free(ruta_archivo_config_master);
 
     return 0;
 }
