@@ -117,9 +117,24 @@ void* prioridades() {
         } else {
             if (!evaluar_y_desalojar_si_corresponde(query)) {
                 log_info(logger, "No hay workers disponibles y no se puede desalojar. Esperando worker para query %d", query->id_query);
+
+                // Re-encolar la query actual antes de esperar
+                pthread_mutex_lock(&cola_queries.mutex);
+                cola_queries.queries_pendientes[cola_queries.count] = query;
+                cola_queries.count++;
+                pthread_mutex_unlock(&cola_queries.mutex);
+
                 // Esperar a que haya un worker disponible
-                int worker_idx = encontrar_worker_disponible();  // Esto bloqueará hasta que haya un worker
-                enviar_query_a_worker(worker_idx, query);
+                int worker_idx = encontrar_worker_disponible();
+
+                // Volver a obtener la query de mayor prioridad
+                // (puede haber cambiado por aging mientras esperábamos)
+                pthread_mutex_lock(&cola_queries.mutex);
+                t_query *query_a_enviar = obtener_query_pendiente_mayor_prioridad();
+                remover_query_de_cola(query_a_enviar);
+                pthread_mutex_unlock(&cola_queries.mutex);
+
+                enviar_query_a_worker(worker_idx, query_a_enviar);
             }
         }
     }
@@ -128,27 +143,34 @@ void* prioridades() {
 // Si la query nueva tiene mayor prioridad que la menor en ejecución, desalojar
 // Returns: true si se desalojó, false si no
 bool evaluar_y_desalojar_si_corresponde(t_query *nueva_query) {
-    pthread_mutex_lock(&exec_tracking_mutex);
+    // Buscar dinámicamente la query en ejecución con menor prioridad
+    pthread_mutex_lock(&worker_mutex);
+    t_query* query_menor_prioridad_exec = NULL;
+    int worker_con_menor_prioridad_local = -1;
 
-    // Obtener la query actualmente en ejecución con menor prioridad
-    t_query *query_en_ejecucion = (worker_con_menor_prioridad != -1) ?
-                                   array_workers[worker_con_menor_prioridad].query_actual : NULL;
+    for (int i = 0; i < cantidad_workers; i++){
+        if (array_workers[i].query_actual != NULL){
+            if (query_menor_prioridad_exec == NULL ||
+                array_workers[i].query_actual->prioridad > query_menor_prioridad_exec->prioridad){
+                query_menor_prioridad_exec = array_workers[i].query_actual;
+                worker_con_menor_prioridad_local = i;
+            }
+        }
+    }
+    pthread_mutex_unlock(&worker_mutex);
 
-    // Validar que haya un worker válido con query en ejecución
-    // Y que no sea la misma query (evitar auto-desalojo)
-    bool desalojar = (worker_con_menor_prioridad != -1) &&
-                     (query_en_ejecucion != NULL) &&
-                     (nueva_query->id_query != query_en_ejecucion->id_query) &&
-                     (nueva_query->prioridad < menor_prioridad_en_ejecucion);
+    // Desalojar si hay una query con mayor prioridad que la de menor prioridad ejecutando
+    bool desalojar = (query_menor_prioridad_exec != NULL &&
+                     nueva_query->id_query != query_menor_prioridad_exec->id_query &&
+                     nueva_query->prioridad < query_menor_prioridad_exec->prioridad);
 
     if (desalojar) {
         // Guardar info de la query que será desalojada ANTES de desalojar
-        // (desalojar_worker cambia query_actual inmediatamente)
-        int query_desalojada_id = query_en_ejecucion->id_query;
-        int query_desalojada_prioridad = query_en_ejecucion->prioridad;
-        int worker_idx = worker_con_menor_prioridad;
+        int query_desalojada_id = query_menor_prioridad_exec->id_query;
+        int query_desalojada_prioridad = query_menor_prioridad_exec->prioridad;
+        int worker_idx = worker_con_menor_prioridad_local;
 
-        desalojar_worker(worker_con_menor_prioridad, nueva_query);
+        desalojar_worker(worker_con_menor_prioridad_local, nueva_query);
 
         // LOG OBLIGATORIO MASTER 6
         log_info(logger, "## Se desaloja la Query %d (%d) y comienza a ejecutar la Query %d (%d) en el Worker %d",
@@ -158,11 +180,14 @@ bool evaluar_y_desalojar_si_corresponde(t_query *nueva_query) {
                     nueva_query->prioridad,
                     worker_idx);
     }
-    pthread_mutex_unlock(&exec_tracking_mutex);
     return desalojar;
 }
 
 bool evaluar_y_desalojar_si_corresponde_global(){
+    // Si hay workers disponibles, no desalojar - dejar que el planificador asigne normalmente
+    if (hay_worker_disponible()) {
+        return false;
+    }
 
     // TODO: se analiza solo el worker con menor prioridad, puede pasar que haya otra query con mayor prioridad que la que está en otro worker de mayor prioridad
     // Buscar la query READY con mayor prioridad en la cola

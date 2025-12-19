@@ -1,4 +1,5 @@
 #include <utils_master.h>
+#include <planificador.h>
 
 #define MAX_WORKERS 10
 
@@ -277,10 +278,16 @@ void agregar_query_a_cola(t_query *query, bool post) {
     
     pthread_mutex_unlock(&cola_queries.mutex);
     //log_trace(logger, "Lock de cola_queries liberado después de agregar query %d", query->id_query);
-    
+
     // Señalizar que hay una nueva query disponible
     if (post) {
         sem_post(&semaforo_queries);
+
+        // Si es una query nueva (no re-encolada), evaluar si debe desalojar
+        // Solo en algoritmo de prioridades
+        if (strcmp(algoritmo_planificacion, "PRIORIDADES") == 0) {
+            evaluar_y_desalojar_si_corresponde_global();
+        }
     }
     
     log_trace(logger, "Query %d agregada a la cola. Total en cola: %d", query->id_query, cola_queries.count);
@@ -329,6 +336,20 @@ void liberar_worker(int worker_index){
         buscar_query_menor_prioridad();
     } else {
         pthread_mutex_unlock(&exec_tracking_mutex);
+    }
+
+    // Si hay queries en cola sin señal pendiente, señalizar al planificador
+    pthread_mutex_lock(&cola_queries.mutex);
+    int queries_en_cola = cola_queries.count;
+    pthread_mutex_unlock(&cola_queries.mutex);
+
+    int valor_semaforo;
+    sem_getvalue(&semaforo_queries, &valor_semaforo);
+
+    if (queries_en_cola > valor_semaforo) {
+        sem_post(&semaforo_queries);
+        log_trace(logger, "Worker liberado: hay %d queries en cola y %d señales. Haciendo sem_post",
+                  queries_en_cola, valor_semaforo);
     }
 
     // Marcar como desocupado

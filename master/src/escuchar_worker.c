@@ -56,10 +56,6 @@ void *manejar_worker(void *arg)
                 log_warning(logger, "Se va a liberar la query %d", array_workers[info.worker_index].query_actual->id_query);
                 liberar_worker(info.worker_index);
 
-                /*pthread_mutex_lock(&cola_queries.mutex);
-                remover_query_de_cola(array_workers[info.worker_index].query_actual);
-                pthread_mutex_unlock(&cola_queries.mutex);*/
-
                 reenviar_finalizacion_ok_a_control(info.socket_control, finalizado_info);
                 cerrar_socket(info.socket_control);
                 break;
@@ -146,14 +142,6 @@ void *manejar_worker(void *arg)
                     log_trace(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] Se envía la query %d al Worker %d después del desalojo",
                              nueva_query->id_query, info.worker_index);
                 }
-
-                // AHORA sí hacer sem_post para la query desalojada, después de que la nueva esté ejecutándose
-                // Esto evita que el aging/planificador se despierte antes de que la nueva query esté realmente en EXEC
-                if (query_desalojada != NULL) {
-                    sem_post(&semaforo_queries);
-                    log_trace(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] sem_post realizado para query desalojada %d", query_desalojada->id_query);
-                }
-
                 log_trace(logger, "[MASTER][MANEJAR_WORKER][CASE FINALIZACION_QUERY_DESALOJADA] Desalojo completado. Worker %d (%d) ejecutando nueva query %d",
                          info.worker_index, array_workers[info.worker_index].identificador, nueva_query ? nueva_query->id_query : -1);
 
