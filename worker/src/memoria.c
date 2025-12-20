@@ -343,23 +343,11 @@ int seleccionar_victima_lru() {
     int victima = -1;
     uint64_t min_timestamp = UINT64_MAX;
 
-    for (int i = 0; i < cantidad_frames ; i++) {
-        if (tabla_frames[i].ocupado && tabla_frames[i].bit_modificado == false) {
+    for (int i = 0; i < cantidad_frames; i++) {
+        if (tabla_frames[i].ocupado) {
             if (tabla_frames[i].timestamp_lru < min_timestamp) {
                 min_timestamp = tabla_frames[i].timestamp_lru;
                 victima = i;
-            }
-        }
-    }
-
-    // Si no encontró sin modificar, elige cualquiera (forzado)
-    if (victima == -1) {
-        for (int i = 0; i < cantidad_frames ; i++) {
-            if (tabla_frames[i].ocupado) {
-                if (tabla_frames[i].timestamp_lru < min_timestamp) {
-                    min_timestamp = tabla_frames[i].timestamp_lru;
-                    victima = i;
-                }
             }
         }
     }
