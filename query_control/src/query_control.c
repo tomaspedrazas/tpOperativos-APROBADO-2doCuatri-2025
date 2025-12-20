@@ -91,6 +91,10 @@ void conexiones_query_control()
       case FINALIZACION_QUERY_ERROR:
         log_info(logger, "## Query Finalizada - ERROR");
         return;
+      
+      case DESCONECTADO:
+        log_warning(logger, "Se detectó desconexión del Master");
+        return;
 
       default:
         log_warning(logger, "Código de operación desconocido recibido del Master: %d", codigo);

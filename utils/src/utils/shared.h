@@ -24,6 +24,7 @@ extern t_log *logger;
 
 typedef enum {
 
+    DESCONECTADO = 0,
     QUERY_CONTROL_HANDSHAKE = 1,
     WORKER_STORAGE_HANDSHAKE = 2,
     WORKER_MASTER_HANDSHAKE = 3,
